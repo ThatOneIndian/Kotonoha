@@ -30,19 +30,14 @@ struct BrowseCardsView: View {
                                     Text(item.word)
                                         .font(HoshizoraTheme.uiFont(size: 22, weight: .medium))
                                         .foregroundStyle(HoshizoraTheme.textPrimary)
-                                    Text(item.meanings.joined(separator: ", "))
+                                    Text(item.meanings.joined(separator: "; "))
                                         .font(HoshizoraTheme.uiFont(size: 14))
                                         .foregroundStyle(HoshizoraTheme.textSecondary)
                                 }
                                 Spacer()
-                                VStack(alignment: .trailing, spacing: 4) {
-                                    Text("Lv. \(item.level)")
-                                        .font(HoshizoraTheme.uiFont(size: 11))
-                                        .foregroundStyle(HoshizoraTheme.textMuted)
-                                    Text(item.unlocked ? item.srsStage.title : "Locked")
-                                        .font(HoshizoraTheme.uiFont(size: 12, weight: .semibold))
-                                        .foregroundStyle(HoshizoraTheme.color(for: item.tier))
-                                }
+                                Text(item.unlocked ? item.srsStage.title : "Locked")
+                                    .font(HoshizoraTheme.uiFont(size: 12, weight: .semibold))
+                                    .foregroundStyle(HoshizoraTheme.color(for: item.tier))
                             }
                             .glassCard()
                         }
@@ -51,7 +46,7 @@ struct BrowseCardsView: View {
                 }
             }
             .navigationTitle("Vocabulary")
-            .searchable(text: $query, prompt: "Search word, reading, or meaning")
+            .searchable(text: $query, prompt: "Search 注文, ちゅうもん, order...")
         }
     }
 }

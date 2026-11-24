@@ -9,7 +9,6 @@ enum WaniKaniSrsEngine {
         return copy
     }
 
-    /// Applies WaniKani's stage transition once both Reading & Meaning prompts are answered.
     static func applyReviewOutcome(
         to item: VocabItem,
         incorrectCount: Int,
@@ -32,7 +31,6 @@ enum WaniKaniSrsEngine {
         return (copy, prev, nextStage)
     }
 
-    /// Maps Anki card interval (days) to the closest WaniKani SRS stage.
     static func mapAnkiIntervalToStage(days: Double) -> SrsStage {
         if days <= 0 { return .lesson }
         if days < 0.5 { return .apprentice1 }
@@ -46,27 +44,44 @@ enum WaniKaniSrsEngine {
         return .burned
     }
 
-    /// Unlocks Level N+1 items when >= threshold (default 90%) of Level N reaches Guru I+.
-    static func unlockEligibleLevels(in items: [VocabItem], threshold: Double = 0.90) -> [VocabItem] {
-        let levels = Array(Set(items.map(\.level))).sorted()
-        var unlockedLevels = Set<Int>()
-        if let first = levels.first { unlockedLevels.insert(first) }
+    /// Evaluates unit unlocking independently per StudyGroup (`open` vs `leveled`).
+    static func unlockEligibleUnits(
+        in items: [VocabItem],
+        groups: [StudyGroup],
+        threshold: Double = 0.90
+    ) -> [VocabItem] {
+        let groupMap = Dictionary(uniqueKeysWithValues: groups.map { ($0.id, $0) })
+        var unlockedKeys = Set<String>()
 
-        for idx in 0..<max(0, levels.count - 1) {
-            let lvl = levels[idx]
-            let levelItems = items.filter { $0.level == lvl }
-            let guruCount = levelItems.filter { $0.srsStage >= .guru1 }.count
-            let ratio = levelItems.isEmpty ? 0.0 : Double(guruCount) / Double(levelItems.count)
-            if unlockedLevels.contains(lvl) && ratio >= threshold {
-                unlockedLevels.insert(levels[idx + 1])
+        for group in groups where group.progressionMode == .leveled {
+            let groupItems = items.filter { $0.groupId == group.id }
+            let units = Array(Set(groupItems.map(\.unitNumber))).sorted()
+            if let first = units.first { unlockedKeys.insert("\(group.id):\(first)") }
+
+            for idx in 0..<max(0, units.count - 1) {
+                let unit = units[idx]
+                let unitItems = groupItems.filter { $0.unitNumber == unit }
+                let guruCount = unitItems.filter { $0.srsStage >= .guru1 }.count
+                let ratio = unitItems.isEmpty ? 0.0 : Double(guruCount) / Double(unitItems.count)
+                if unlockedKeys.contains("\(group.id):\(unit)") && ratio >= threshold {
+                    unlockedKeys.insert("\(group.id):\(units[idx + 1])")
+                }
             }
         }
 
         return items.map { item in
-            guard !item.unlocked && unlockedLevels.contains(item.level) else { return item }
-            var unlockedCopy = item
-            unlockedCopy.unlocked = true
-            return unlockedCopy
+            guard let group = groupMap[item.groupId], group.progressionMode == .leveled else {
+                if item.unlocked { return item }
+                var copy = item
+                copy.unlocked = true
+                return copy
+            }
+            guard !item.unlocked && unlockedKeys.contains("\(item.groupId):\(item.unitNumber)") else {
+                return item
+            }
+            var copy = item
+            copy.unlocked = true
+            return copy
         }
     }
 }

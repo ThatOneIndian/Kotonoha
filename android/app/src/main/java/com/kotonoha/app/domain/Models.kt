@@ -23,19 +23,22 @@ enum class SrsStage(val code: Int, val label: String, val intervalMs: Long?) {
     }
 }
 
-enum class SrsTier {
-    LOCKED,
-    LESSON,
-    APPRENTICE,
-    GURU,
-    MASTER,
-    ENLIGHTENED,
-    BURNED,
+enum class SrsTier { LOCKED, LESSON, APPRENTICE, GURU, MASTER, ENLIGHTENED, BURNED }
+
+enum class PromptKind { READING, MEANING }
+
+@Serializable
+enum class GroupCategory(val label: String) {
+    CLASS("Class"),
+    JLPT("JLPT"),
+    ANKI("Anki"),
+    CUSTOM("Custom"),
 }
 
-enum class PromptKind {
-    READING,
-    MEANING,
+@Serializable
+enum class GroupProgressionMode(val label: String) {
+    OPEN("Open Bucket"),
+    LEVELED("Leveled 90% Gate"),
 }
 
 enum class AnkiProgressMode(val label: String) {
@@ -44,31 +47,33 @@ enum class AnkiProgressMode(val label: String) {
 }
 
 @Serializable
-data class ContextSentence(
-    val ja: String,
-    val en: String,
-)
+data class ContextSentence(val ja: String, val en: String)
 
 @Serializable
-data class VocabDeck(
+data class StudyGroup(
     val id: String,
     val name: String,
     val jpSubtitle: String,
     val description: String,
-    val isAnkiImport: Boolean = false,
+    val category: GroupCategory,
+    val jlptBadge: String? = null,
+    val progressionMode: GroupProgressionMode = GroupProgressionMode.OPEN,
+    val includeInGlobalQueue: Boolean = true,
+    val shareCode: String? = null,
 )
 
 @Serializable
 data class VocabItem(
     val id: String,
-    val deckId: String,
-    val level: Int,
+    val groupId: String,
+    val unitNumber: Int = 1,
     val word: String,
     val readings: List<String>,
     val meanings: List<String>,
     val userSynonyms: List<String> = emptyList(),
     val partOfSpeech: String,
     val pitchAccent: String? = null,
+    val usageNote: String? = null,
     val meaningMnemonic: String? = null,
     val contextSentences: List<ContextSentence> = emptyList(),
     val unlocked: Boolean = true,

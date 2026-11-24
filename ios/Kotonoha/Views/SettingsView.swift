@@ -12,9 +12,19 @@ struct SettingsView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("Settings")
+                        Text("Settings & Sync")
                             .font(HoshizoraTheme.displayFont(size: 32))
                             .foregroundStyle(HoshizoraTheme.textPrimary)
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Supabase Cloud Sync")
+                                .font(HoshizoraTheme.displayFont(size: 20))
+                                .foregroundStyle(HoshizoraTheme.textPrimary)
+                            Text("Configure SUPABASE_URL and SUPABASE_ANON_KEY to sync Study Groups, Share Codes (#JAPN3001-L6), and personal SRS stages across devices.")
+                                .font(HoshizoraTheme.uiFont(size: 13))
+                                .foregroundStyle(HoshizoraTheme.textSecondary)
+                        }
+                        .glassCard()
 
                         VStack(spacing: 16) {
                             Stepper(
@@ -35,7 +45,7 @@ struct SettingsView: View {
                         Button(role: .destructive) {
                             store.resetToSeedData()
                         } label: {
-                            Text("Reset to Factory Vocabulary Levels")
+                            Text("Reset to Seed Groups (JAPN 3001 L6 + JLPT)")
                                 .font(HoshizoraTheme.uiFont(size: 15, weight: .medium))
                                 .frame(maxWidth: .infinity)
                         }

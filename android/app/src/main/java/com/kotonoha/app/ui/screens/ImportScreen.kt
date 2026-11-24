@@ -31,24 +31,24 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kotonoha.app.data.KotonohaUiState
 import com.kotonoha.app.domain.AnkiImporter
 import com.kotonoha.app.domain.AnkiParsedNote
 import com.kotonoha.app.domain.AnkiProgressMode
 import com.kotonoha.app.ui.theme.HoshizoraColors
 
 @Composable
-fun AnkiImportScreen(
+fun ImportScreen(
+    state: KotonohaUiState,
     onImport: (List<AnkiParsedNote>, String, AnkiProgressMode) -> Unit,
 ) {
     val context = LocalContext.current
-    var rawTsv by remember {
-        mutableStateOf(
-            "約束[やくそく]\tやくそく\tPromise, appointment\t友達と約束しました。\t18\n" +
-                "準備[じゅんび]\tじゅんび\tPreparation\t旅行の準備をする。\t5"
-        )
+    var isHandoutMode by remember { mutableStateOf(true) }
+    var targetGroupId by remember { mutableStateOf(state.groups.firstOrNull()?.id.orEmpty()) }
+    var rawInput by remember {
+        mutableStateOf("1 注文 ちゅうもん to order\n2 勤める つとめる to work for")
     }
-    var deckName by remember { mutableStateOf("Anki Imported Vocab") }
-    var mode by remember { mutableStateOf(AnkiProgressMode.MAP_INTERVALS) }
+    var mode by remember { mutableStateOf(AnkiProgressMode.START_IN_LESSONS) }
     var apkgNotes by remember { mutableStateOf<List<AnkiParsedNote>?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -57,27 +57,45 @@ fun AnkiImportScreen(
                 val path = uri.lastPathSegment?.lowercase().orEmpty()
                 if (path.endsWith(".apkg")) {
                     apkgNotes = AnkiImporter.parseApkgStream(stream, context.cacheDir)
+                    isHandoutMode = false
                 } else {
-                    rawTsv = stream.bufferedReader().readText()
+                    rawInput = stream.bufferedReader().readText()
                     apkgNotes = null
                 }
             }
         }
     }
 
-    val preview = apkgNotes ?: AnkiImporter.parseTextExport(rawTsv)
+    val preview = apkgNotes ?: if (isHandoutMode) {
+        AnkiImporter.parseClassHandout(rawInput)
+    } else {
+        AnkiImporter.parseTextExport(rawInput)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            "Import from Anki",
+            "Import into Group",
             color = HoshizoraColors.TextPrimary,
             fontFamily = FontFamily.Serif,
             fontSize = 30.sp,
             fontWeight = FontWeight.SemiBold,
         )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = isHandoutMode,
+                onClick = { isHandoutMode = true; apkgNotes = null },
+                label = { Text("Class Handout / PDF") },
+            )
+            FilterChip(
+                selected = !isHandoutMode,
+                onClick = { isHandoutMode = false },
+                label = { Text("Anki (.apkg / .tsv)") },
+            )
+        }
 
         Surface(
             color = HoshizoraColors.GlassSurface,
@@ -86,49 +104,38 @@ fun AnkiImportScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = { picker.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Pick .apkg Archive or .txt/.tsv Export", color = HoshizoraColors.Periwinkle)
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = mode == AnkiProgressMode.MAP_INTERVALS,
-                        onClick = { mode = AnkiProgressMode.MAP_INTERVALS },
-                        label = { Text("Map Intervals") },
-                    )
-                    FilterChip(
-                        selected = mode == AnkiProgressMode.START_IN_LESSONS,
-                        onClick = { mode = AnkiProgressMode.START_IN_LESSONS },
-                        label = { Text("Start in Lessons") },
-                    )
+                if (!isHandoutMode) {
+                    OutlinedButton(
+                        onClick = { picker.launch(arrayOf("*/*")) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Pick .apkg Archive or .txt/.tsv Export", color = HoshizoraColors.Periwinkle)
+                    }
                 }
 
                 OutlinedTextField(
-                    value = rawTsv,
-                    onValueChange = {
-                        rawTsv = it
-                        apkgNotes = null
-                    },
-                    label = { Text("Anki TSV Preview / Paste") },
+                    value = rawInput,
+                    onValueChange = { rawInput = it; apkgNotes = null },
+                    label = { Text(if (isHandoutMode) "Paste Worksheet Rows (# 漢字 読み方 意味)" else "Anki TSV Rows") },
                     modifier = Modifier.fillMaxWidth(),
-                    minLines = 3,
+                    minLines = 4,
                 )
 
                 Row {
                     Text("${preview.size} items ready", color = HoshizoraColors.TextSecondary)
                     Spacer(Modifier.weight(1f))
                     Button(
-                        onClick = { onImport(preview, deckName, mode) },
+                        onClick = {
+                            val groupId = targetGroupId.ifEmpty { state.groups.firstOrNull()?.id.orEmpty() }
+                            if (groupId.isNotEmpty()) onImport(preview, groupId, mode)
+                        },
                         enabled = preview.isNotEmpty(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = HoshizoraColors.TierApprentice,
                             contentColor = HoshizoraColors.CelestialCanvas,
                         ),
                     ) {
-                        Text("Import Deck", fontWeight = FontWeight.SemiBold)
+                        Text("Add to Group", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

@@ -7,14 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,20 +25,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kotonoha.app.data.KotonohaUiState
-import com.kotonoha.app.domain.SrsStage
-import com.kotonoha.app.domain.SrsTier
 import com.kotonoha.app.ui.theme.HoshizoraColors
 
 @Composable
 fun HomeScreen(
     state: KotonohaUiState,
-    onStartLessons: () -> Unit,
-    onStartReviews: () -> Unit,
-    onOpenAnki: () -> Unit,
+    onStartLessons: (String?) -> Unit,
+    onStartReviews: (String?) -> Unit,
+    onOpenImport: () -> Unit,
 ) {
-    val level1 = state.items.filter { it.level == 1 }
-    val guruCount = level1.count { it.srsStage.code >= SrsStage.GURU_1.code }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -59,11 +52,12 @@ fun HomeScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            OutlinedButton(onClick = onOpenAnki) {
-                Text("Anki Import", color = HoshizoraColors.Periwinkle)
+            OutlinedButton(onClick = onOpenImport) {
+                Text("Import", color = HoshizoraColors.Periwinkle)
             }
         }
 
+        // Combined Active Queue
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -71,53 +65,86 @@ fun HomeScreen(
             QueueHeroCard(
                 modifier = Modifier.weight(1f),
                 title = "Lessons",
-                count = state.availableLessons.size,
+                count = state.availableLessons(null).size,
                 accent = HoshizoraColors.TierApprentice,
-                onClick = onStartLessons,
+                onClick = { onStartLessons(null) },
             )
             QueueHeroCard(
                 modifier = Modifier.weight(1f),
                 title = "Reviews",
-                count = state.dueReviews.size,
+                count = state.dueReviews(null).size,
                 accent = HoshizoraColors.Periwinkle,
-                onClick = onStartReviews,
+                onClick = { onStartReviews(null) },
             )
         }
 
-        Surface(
-            color = HoshizoraColors.GlassSurface,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, HoshizoraColors.SubtleBorder),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row {
-                    Text("Level 1 Progress", color = HoshizoraColors.TextPrimary, fontFamily = FontFamily.Serif, fontSize = 20.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("$guruCount/${level1.size} Guru+", color = HoshizoraColors.TextSecondary, fontSize = 13.sp)
-                }
-                LinearProgressIndicator(
-                    progress = { if (level1.isEmpty()) 0f else guruCount.toFloat() / level1.size },
-                    color = HoshizoraColors.TierGuru,
-                    trackColor = HoshizoraColors.ElevatedSurface,
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
-                )
-                Text(
-                    "Guru ${(state.settings.guruUnlockThreshold * 100).toInt()}% of Level 1 vocabulary to unlock Level 2.",
-                    color = HoshizoraColors.TextMuted,
-                    fontSize = 12.sp,
-                )
-            }
-        }
+        Text(
+            "Your Study Groups (${state.groups.size})",
+            color = HoshizoraColors.TextPrimary,
+            fontFamily = FontFamily.Serif,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SrsSpreadChip(Modifier.weight(1f), "Apprentice", state.tierCount(SrsTier.APPRENTICE), HoshizoraColors.TierApprentice)
-            SrsSpreadChip(Modifier.weight(1f), "Guru", state.tierCount(SrsTier.GURU), HoshizoraColors.TierGuru)
-            SrsSpreadChip(Modifier.weight(1f), "Master", state.tierCount(SrsTier.MASTER), HoshizoraColors.TierMaster)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            SrsSpreadChip(Modifier.weight(1f), "Enlightened", state.tierCount(SrsTier.ENLIGHTENED), HoshizoraColors.TierEnlightened)
-            SrsSpreadChip(Modifier.weight(1f), "Burned", state.tierCount(SrsTier.BURNED), HoshizoraColors.TierBurned)
+        state.groups.forEach { group ->
+            val groupLessons = state.availableLessons(group.id).size
+            val groupReviews = state.dueReviews(group.id).size
+            val groupTotal = state.scopedItems(group.id).size
+
+            Surface(
+                color = HoshizoraColors.GlassSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, HoshizoraColors.SubtleBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "${group.jlptBadge ?: group.category.label} • ${group.progressionMode.label}",
+                            color = HoshizoraColors.Periwinkle,
+                            fontSize = 11.sp,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        group.shareCode?.let {
+                            Text("#$it", color = HoshizoraColors.StarGold, fontSize = 11.sp)
+                        }
+                    }
+
+                    Text(
+                        group.name,
+                        color = HoshizoraColors.TextPrimary,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text("${group.jpSubtitle} • $groupTotal words", color = HoshizoraColors.TextSecondary, fontSize = 12.sp)
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { onStartLessons(group.id) },
+                            enabled = groupLessons > 0,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = HoshizoraColors.TierApprentice,
+                                contentColor = HoshizoraColors.CelestialCanvas,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Lessons ($groupLessons)", fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = { onStartReviews(group.id) },
+                            enabled = groupReviews > 0,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = HoshizoraColors.Periwinkle,
+                                contentColor = HoshizoraColors.CelestialCanvas,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Reviews ($groupReviews)", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -151,23 +178,8 @@ private fun QueueHeroCard(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Start", fontWeight = FontWeight.SemiBold)
+                Text("Combined", fontWeight = FontWeight.SemiBold)
             }
-        }
-    }
-}
-
-@Composable
-private fun SrsSpreadChip(modifier: Modifier, label: String, count: Int, color: Color) {
-    Surface(
-        modifier = modifier,
-        color = HoshizoraColors.GlassSurface,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, HoshizoraColors.SubtleBorder),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text("$count", color = HoshizoraColors.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

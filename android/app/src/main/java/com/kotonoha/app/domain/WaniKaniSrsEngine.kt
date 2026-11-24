@@ -46,23 +46,39 @@ object WaniKaniSrsEngine {
         else -> SrsStage.BURNED
     }
 
-    fun unlockEligibleLevels(items: List<VocabItem>, threshold: Double = 0.90): List<VocabItem> {
-        val levels = items.map { it.level }.distinct().sorted()
-        val unlockedLevels = mutableSetOf<Int>()
-        levels.firstOrNull()?.let { unlockedLevels.add(it) }
+    fun unlockEligibleUnits(
+        items: List<VocabItem>,
+        groups: List<StudyGroup>,
+        threshold: Double = 0.90,
+    ): List<VocabItem> {
+        val groupMap = groups.associateBy { it.id }
+        val unlockedKeys = mutableSetOf<String>()
 
-        for (i in 0 until max(0, levels.size - 1)) {
-            val lvl = levels[i]
-            val levelItems = items.filter { it.level == lvl }
-            val guruCount = levelItems.count { it.srsStage.code >= SrsStage.GURU_1.code }
-            val ratio = if (levelItems.isEmpty()) 0.0 else guruCount.toDouble() / levelItems.size
-            if (lvl in unlockedLevels && ratio >= threshold) {
-                unlockedLevels.add(levels[i + 1])
+        for (group in groups.filter { it.progressionMode == GroupProgressionMode.LEVELED }) {
+            val groupItems = items.filter { it.groupId == group.id }
+            val units = groupItems.map { it.unitNumber }.distinct().sorted()
+            units.firstOrNull()?.let { unlockedKeys.add("${group.id}:$it") }
+
+            for (i in 0 until max(0, units.size - 1)) {
+                val unit = units[i]
+                val unitItems = groupItems.filter { it.unitNumber == unit }
+                val guruCount = unitItems.count { it.srsStage.code >= SrsStage.GURU_1.code }
+                val ratio = if (unitItems.isEmpty()) 0.0 else guruCount.toDouble() / unitItems.size
+                if ("${group.id}:$unit" in unlockedKeys && ratio >= threshold) {
+                    unlockedKeys.add("${group.id}:${units[i + 1]}")
+                }
             }
         }
 
         return items.map { item ->
-            if (!item.unlocked && item.level in unlockedLevels) item.copy(unlocked = true) else item
+            val group = groupMap[item.groupId]
+            if (group == null || group.progressionMode == GroupProgressionMode.OPEN) {
+                if (item.unlocked) item else item.copy(unlocked = true)
+            } else if (!item.unlocked && "${item.groupId}:${item.unitNumber}" in unlockedKeys) {
+                item.copy(unlocked = true)
+            } else {
+                item
+            }
         }
     }
 }

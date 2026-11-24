@@ -11,6 +11,16 @@ export type SrsTier =
 
 export type PromptKind = 'reading' | 'meaning';
 
+export type GroupCategory = 'class' | 'jlpt' | 'anki' | 'custom';
+
+export type JlptBadge = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+
+/**
+ * - `open`: Every item in the group is unlocked into Lessons immediately (ideal for class lists like JAPN 3001 Lesson 6).
+ * - `leveled`: Unit N+1 within THIS group unlocks once 90% of Unit N reaches Guru I+ (Bunpro / WaniKani track style).
+ */
+export type GroupProgressionMode = 'open' | 'leveled';
+
 export type AnkiProgressMode = 'map_intervals' | 'lessons';
 
 export interface ContextSentence {
@@ -18,31 +28,36 @@ export interface ContextSentence {
   en: string;
 }
 
-export interface VocabDeck {
+export interface StudyGroup {
   id: string;
   name: string;
   jpSubtitle: string;
   description: string;
-  source: 'built-in' | 'anki';
+  category: GroupCategory;
+  jlptBadge?: JlptBadge;
+  progressionMode: GroupProgressionMode;
+  includeInGlobalQueue: boolean;
+  shareCode?: string;
   createdAt: number;
 }
 
 export interface VocabItem {
   id: string;
-  deckId: string;
-  level: number;
-  word: string; // Kanji / vocabulary expression
-  readings: string[]; // Accepted hiragana readings
-  meanings: string[]; // Accepted English meanings
+  groupId: string;
+  unitNumber: number; // Lesson / Chapter / Tier inside its own StudyGroup
+  word: string;
+  readings: string[];
+  meanings: string[];
   userSynonyms: string[];
   partOfSpeech: string;
   pitchAccent?: string;
+  usageNote?: string;
   meaningMnemonic?: string;
   readingMnemonic?: string;
   contextSentences: ContextSentence[];
   unlocked: boolean;
   srsStage: SrsStage; // 0 = Lesson, 1..4 = Apprentice, 5..6 = Guru, 7 = Master, 8 = Enlightened, 9 = Burned
-  nextReviewAt: number | null; // Epoch ms (null when in Lesson or Burned)
+  nextReviewAt: number | null;
   correctStreak: number;
   ankiIntervalDays?: number;
   createdAt: number;
@@ -50,14 +65,13 @@ export interface VocabItem {
 
 export interface StudySettings {
   userName: string;
-  lessonBatchSize: number; // WaniKani default: 5
-  guruUnlockThreshold: number; // Default: 0.9 (90% Guru I+ to unlock next level)
-  autoPlayAudio: boolean;
+  lessonBatchSize: number;
+  guruUnlockThreshold: number;
   showPitchAccentInReview: boolean;
 }
 
 export interface PersistedPayload {
-  decks: VocabDeck[];
+  groups: StudyGroup[];
   items: VocabItem[];
   totalReviewsCompleted: number;
   settings: StudySettings;
@@ -67,6 +81,5 @@ export const DEFAULT_SETTINGS: StudySettings = {
   userName: 'student',
   lessonBatchSize: 5,
   guruUnlockThreshold: 0.9,
-  autoPlayAudio: false,
   showPitchAccentInReview: true,
 };

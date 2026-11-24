@@ -40,12 +40,13 @@ private data class PromptEntry(val item: VocabItem, val kind: PromptKind)
 @Composable
 fun ReviewSessionScreen(
     state: KotonohaUiState,
+    scopeGroupId: String?,
     onSubmitReview: (String, Int) -> Pair<SrsStage, SrsStage>?,
     onClose: () -> Unit,
 ) {
-    val queue = remember {
+    val queue = remember(scopeGroupId) {
         mutableStateListOf<PromptEntry>().apply {
-            state.dueReviews.forEach { item ->
+            state.dueReviews(scopeGroupId).forEach { item ->
                 add(PromptEntry(item, PromptKind.READING))
                 add(PromptEntry(item, PromptKind.MEANING))
             }
@@ -149,7 +150,7 @@ fun ReviewSessionScreen(
                                 answered = true
                                 wasCorrect = false
                                 mistakes[current.item.id] = (mistakes[current.item.id] ?: 0) + 1
-                                val exp = if (current.kind == PromptKind.READING) current.item.readings.joinToString() else current.item.meanings.joinToString()
+                                val exp = if (current.kind == PromptKind.READING) current.item.readings.joinToString() else current.item.meanings.joinToString("; ")
                                 feedback = "Expected: $exp"
                             }
                         }

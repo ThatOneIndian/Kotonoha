@@ -1,18 +1,17 @@
-import { SrsStage, SrsTier, VocabItem } from './models';
+import { SrsStage, SrsTier, StudyGroup, VocabItem } from './models';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** Fixed WaniKani-style review intervals indexed by target stage (1..8). */
 export const STAGE_INTERVAL_MS: Record<Exclude<SrsStage, 0 | 9>, number> = {
-  1: 4 * HOUR_MS, // Apprentice I -> 4h
-  2: 8 * HOUR_MS, // Apprentice II -> 8h
-  3: 23 * HOUR_MS, // Apprentice III -> ~1d
-  4: 47 * HOUR_MS, // Apprentice IV -> ~2d
-  5: 7 * DAY_MS, // Guru I -> 1w (Passing!)
-  6: 14 * DAY_MS, // Guru II -> 2w
-  7: 30 * DAY_MS, // Master -> 1mo
-  8: 120 * DAY_MS, // Enlightened -> 4mo
+  1: 4 * HOUR_MS,
+  2: 8 * HOUR_MS,
+  3: 23 * HOUR_MS,
+  4: 47 * HOUR_MS,
+  5: 7 * DAY_MS,
+  6: 14 * DAY_MS,
+  7: 30 * DAY_MS,
+  8: 120 * DAY_MS,
 };
 
 export const STAGE_NAMES: Record<SrsStage, string> = {
@@ -52,7 +51,6 @@ export function isReviewDue(item: VocabItem, now = Date.now()): boolean {
   );
 }
 
-/** Promotes a Lesson item (Stage 0) into Apprentice I (Stage 1). */
 export function graduateLesson(item: VocabItem, now = Date.now()): VocabItem {
   return {
     ...item,
@@ -62,12 +60,6 @@ export function graduateLesson(item: VocabItem, now = Date.now()): VocabItem {
   };
 }
 
-/**
- * Applies WaniKani's stage transition once both Reading & Meaning have been answered:
- * - 0 incorrect answers -> stage + 1
- * - >=1 incorrect answers -> max(1, stage - ceil(incorrectCount / 2) * penaltyFactor)
- *   where penaltyFactor is 2 for Guru+ (stage >= 5) and 1 for Apprentice.
- */
 export function applyReviewResult(
   item: VocabItem,
   totalIncorrect: number,
@@ -101,18 +93,17 @@ export function applyReviewResult(
   };
 }
 
-/** Maps an Anki card's interval (in days) and queue/type to the closest WaniKani SRS stage. */
 export function mapAnkiIntervalToStage(intervalDays: number, isNew = false): SrsStage {
-  if (isNew || intervalDays <= 0) return 0; // Lesson
-  if (intervalDays < 0.5) return 1; // Apprentice I
-  if (intervalDays < 1) return 2; // Apprentice II
-  if (intervalDays < 2) return 3; // Apprentice III
-  if (intervalDays < 7) return 4; // Apprentice IV
-  if (intervalDays < 14) return 5; // Guru I
-  if (intervalDays < 30) return 6; // Guru II
-  if (intervalDays < 120) return 7; // Master
-  if (intervalDays < 180) return 8; // Enlightened
-  return 9; // Burned
+  if (isNew || intervalDays <= 0) return 0;
+  if (intervalDays < 0.5) return 1;
+  if (intervalDays < 1) return 2;
+  if (intervalDays < 2) return 3;
+  if (intervalDays < 7) return 4;
+  if (intervalDays < 14) return 5;
+  if (intervalDays < 30) return 6;
+  if (intervalDays < 120) return 7;
+  if (intervalDays < 180) return 8;
+  return 9;
 }
 
 export function nextReviewFromStage(stage: SrsStage, now = Date.now()): number | null {
@@ -120,8 +111,64 @@ export function nextReviewFromStage(stage: SrsStage, now = Date.now()): number |
   return now + STAGE_INTERVAL_MS[stage];
 }
 
+/**
+ * Evaluates unlock rules INDEPENDENTLY per StudyGroup:
+ * - `'open'` groups (like class handouts) unlock 100% of their items immediately.
+ * - `'leveled'` groups (like JLPT N5/N3 tracks) unlock Unit N+1 within that group when >= threshold of Unit N reaches Guru I+.
+ */
+export function unlockEligibleUnits(
+  items: VocabItem[],
+  groups: StudyGroup[],
+  threshold = 0.9
+): VocabItem[] {
+  const groupMap = new Map(groups.map((g) => [g.id, g]));
+  const unlockedKeys = new Set<string>(); // `${groupId}:${unitNumber}`
+
+  for (const group of groups) {
+    if (group.progressionMode === 'open') continue;
+    const groupItems = items.filter((i) => i.groupId === group.id);
+    const units = Array.from(new Set(groupItems.map((i) => i.unitNumber))).sort((a, b) => a - b);
+    if (units.length > 0) unlockedKeys.add(`${group.id}:${units[0]}`);
+
+    for (let idx = 0; idx < units.length - 1; idx++) {
+      const unit = units[idx];
+      const unitItems = groupItems.filter((i) => i.unitNumber === unit);
+      const guruCount = unitItems.filter((i) => i.srsStage >= 5).length;
+      const ratio = unitItems.length > 0 ? guruCount / unitItems.length : 0;
+      if (unlockedKeys.has(`${group.id}:${unit}`) && ratio >= threshold) {
+        unlockedKeys.add(`${group.id}:${units[idx + 1]}`);
+      }
+    }
+  }
+
+  return items.map((item) => {
+    const group = groupMap.get(item.groupId);
+    if (!group || group.progressionMode === 'open') {
+      return item.unlocked ? item : { ...item, unlocked: true };
+    }
+    const shouldUnlock = unlockedKeys.has(`${item.groupId}:${item.unitNumber}`);
+    return !item.unlocked && shouldUnlock ? { ...item, unlocked: true } : item;
+  });
+}
+
+/** Filters items for either `'global'` (all groups marked `includeInGlobalQueue`) or one specific `groupId`. */
+export function filterItemsByScope(
+  items: VocabItem[],
+  groups: StudyGroup[],
+  scope: 'global' | string
+): VocabItem[] {
+  if (scope !== 'global') {
+    return items.filter((i) => i.groupId === scope);
+  }
+  const activeGroupIds = new Set(
+    groups.filter((g) => g.includeInGlobalQueue).map((g) => g.id)
+  );
+  return items.filter((i) => activeGroupIds.has(i.groupId));
+}
+
 export function getSrsSpread(items: VocabItem[], now = Date.now()) {
   const counts = {
+    total: items.length,
     lessons: 0,
     reviewsDue: 0,
     locked: 0,
@@ -139,55 +186,4 @@ export function getSrsSpread(items: VocabItem[], now = Date.now()) {
     if (tier !== 'lesson') counts[tier] += 1;
   }
   return counts;
-}
-
-/**
- * Checks each level in a deck: if >= threshold (default 90%) of Level N items have reached
- * Guru I+ (srsStage >= 5), Level N + 1 items are automatically unlocked into the Lessons queue.
- */
-export function unlockEligibleLevels(items: VocabItem[], threshold = 0.9): VocabItem[] {
-  const levels = Array.from(new Set(items.map((i) => i.level))).sort((a, b) => a - b);
-  const unlockedLevels = new Set<number>();
-  if (levels.length > 0) unlockedLevels.add(levels[0]);
-
-  for (let idx = 0; idx < levels.length - 1; idx++) {
-    const lvl = levels[idx];
-    const levelItems = items.filter((i) => i.level === lvl);
-    const guruCount = levelItems.filter((i) => i.srsStage >= 5).length;
-    const ratio = levelItems.length > 0 ? guruCount / levelItems.length : 0;
-    if (unlockedLevels.has(lvl) && ratio >= threshold) {
-      unlockedLevels.add(levels[idx + 1]);
-    }
-  }
-
-  return items.map((item) =>
-    !item.unlocked && unlockedLevels.has(item.level) ? { ...item, unlocked: true } : item
-  );
-}
-
-export function getCurrentLevelSummary(items: VocabItem[], threshold = 0.9) {
-  const levels = Array.from(new Set(items.map((i) => i.level))).sort((a, b) => a - b);
-  let activeLevel = levels[0] ?? 1;
-
-  for (const lvl of levels) {
-    const levelItems = items.filter((i) => i.level === lvl);
-    const guruRatio =
-      levelItems.length > 0
-        ? levelItems.filter((i) => i.srsStage >= 5).length / levelItems.length
-        : 0;
-    activeLevel = lvl;
-    if (guruRatio < threshold) break;
-  }
-
-  const levelItems = items.filter((i) => i.level === activeLevel);
-  const guruCount = levelItems.filter((i) => i.srsStage >= 5).length;
-  const requiredGuru = Math.ceil(levelItems.length * threshold);
-
-  return {
-    level: activeLevel,
-    total: levelItems.length,
-    guruCount,
-    requiredGuru,
-    items: levelItems,
-  };
 }

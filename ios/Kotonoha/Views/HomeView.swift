@@ -2,17 +2,10 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(FlashcardStore.self) private var store
-    let onStartLessons: () -> Void
-    let onStartReviews: () -> Void
-    let onOpenAnkiImport: () -> Void
-
-    private var levelOneItems: [VocabItem] {
-        store.items.filter { $0.level == 1 }
-    }
-
-    private var levelOneGuruCount: Int {
-        levelOneItems.filter { $0.srsStage >= .guru1 }.count
-    }
+    let onStartLessons: (StudyScope) -> Void
+    let onStartReviews: (StudyScope) -> Void
+    let onOpenGroups: () -> Void
+    let onOpenImport: () -> Void
 
     var body: some View {
         NavigationStack {
@@ -31,70 +24,91 @@ struct HomeView: View {
                                     .foregroundStyle(HoshizoraTheme.textPrimary)
                             }
                             Spacer()
-                            Button(action: onOpenAnkiImport) {
-                                Label("Anki", systemImage: "square.and.arrow.down")
+                            Button(action: onOpenImport) {
+                                Label("Import", systemImage: "plus")
                                     .font(HoshizoraTheme.uiFont(size: 13, weight: .semibold))
                             }
                             .buttonStyle(.bordered)
                             .tint(HoshizoraTheme.periwinkle)
                         }
 
-                        // Lessons & Reviews Hero Cards
+                        // Combined Active Queue
                         HStack(spacing: 12) {
                             QueueCard(
-                                subtitle: "BATCH OF \(store.settings.lessonBatchSize)",
+                                subtitle: "COMBINED ACTIVE",
                                 title: "Lessons",
-                                count: store.availableLessons.count,
+                                count: store.availableLessons(for: .global).count,
                                 accent: HoshizoraTheme.tierApprentice,
                                 actionTitle: "Start Lessons",
-                                action: onStartLessons
+                                action: { onStartLessons(.global) }
                             )
 
                             QueueCard(
-                                subtitle: "TYPED KANA & EN",
+                                subtitle: "COMBINED ACTIVE",
                                 title: "Reviews",
-                                count: store.dueReviews.count,
+                                count: store.dueReviews(for: .global).count,
                                 accent: HoshizoraTheme.periwinkle,
                                 actionTitle: "Start Reviews",
-                                action: onStartReviews
+                                action: { onStartReviews(.global) }
                             )
                         }
 
-                        // Level Progress Bar
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack {
-                                Text("Level 1 Vocabulary")
+                        // Study Groups (Buckets)
+                        HStack {
+                            Text("Your Study Groups")
+                                .font(HoshizoraTheme.displayFont(size: 22))
+                                .foregroundStyle(HoshizoraTheme.textPrimary)
+                            Spacer()
+                            Button("Manage", action: onOpenGroups)
+                                .font(HoshizoraTheme.uiFont(size: 13))
+                                .foregroundStyle(HoshizoraTheme.periwinkle)
+                        }
+
+                        ForEach(store.groups) { group in
+                            let scope = StudyScope.group(group.id)
+                            let groupItems = store.scopedItems(for: scope)
+                            let lessons = store.availableLessons(for: scope).count
+                            let reviews = store.dueReviews(for: scope).count
+
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text("\(group.jlptBadge ?? group.category.rawValue) • \(group.progressionMode.rawValue)")
+                                        .font(HoshizoraTheme.uiFont(size: 11, weight: .semibold))
+                                        .foregroundStyle(group.category == .classCourse ? HoshizoraTheme.tierApprentice : HoshizoraTheme.periwinkle)
+                                    Spacer()
+                                    if let code = group.shareCode {
+                                        Text("#\(code)")
+                                            .font(HoshizoraTheme.uiFont(size: 11, weight: .medium))
+                                            .foregroundStyle(HoshizoraTheme.starGold)
+                                    }
+                                }
+
+                                Text(group.name)
                                     .font(HoshizoraTheme.displayFont(size: 20))
                                     .foregroundStyle(HoshizoraTheme.textPrimary)
-                                Spacer()
-                                Text("\(levelOneGuruCount)/\(levelOneItems.count) Guru’d")
-                                    .font(HoshizoraTheme.uiFont(size: 13))
+
+                                Text("\(group.jpSubtitle) • \(groupItems.count) words")
+                                    .font(HoshizoraTheme.uiFont(size: 12))
                                     .foregroundStyle(HoshizoraTheme.textSecondary)
-                            }
-                            ProgressView(
-                                value: Double(levelOneGuruCount),
-                                total: Double(max(1, levelOneItems.count))
-                            )
-                            .tint(HoshizoraTheme.tierGuru)
-                            Text("Guru \(Int(store.settings.guruUnlockThreshold * 100))% of Level 1 vocabulary to unlock Level 2.")
-                                .font(HoshizoraTheme.uiFont(size: 12))
-                                .foregroundStyle(HoshizoraTheme.textMuted)
-                        }
-                        .glassCard()
 
-                        // 5-Tier SRS Spread
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("SRS Progression")
-                                .font(HoshizoraTheme.displayFont(size: 20))
-                                .foregroundStyle(HoshizoraTheme.textPrimary)
+                                HStack(spacing: 10) {
+                                    Button("Lessons (\(lessons))") {
+                                        onStartLessons(scope)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(HoshizoraTheme.tierApprentice)
+                                    .disabled(lessons == 0)
 
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                                TierTile(label: "Apprentice", count: store.tierCount(.apprentice), color: HoshizoraTheme.tierApprentice)
-                                TierTile(label: "Guru", count: store.tierCount(.guru), color: HoshizoraTheme.tierGuru)
-                                TierTile(label: "Master", count: store.tierCount(.master), color: HoshizoraTheme.tierMaster)
-                                TierTile(label: "Enlightened", count: store.tierCount(.enlightened), color: HoshizoraTheme.tierEnlightened)
-                                TierTile(label: "Burned", count: store.tierCount(.burned), color: HoshizoraTheme.tierBurned)
+                                    Button("Reviews (\(reviews))") {
+                                        onStartReviews(scope)
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(HoshizoraTheme.periwinkle)
+                                    .disabled(reviews == 0)
+                                }
+                                .padding(.top, 4)
                             }
+                            .glassCard()
                         }
                     }
                     .padding(20)
@@ -139,27 +153,6 @@ private struct QueueCard: View {
             .disabled(count == 0)
         }
         .frame(maxWidth: .infinity)
-        .glassCard()
-    }
-}
-
-private struct TierTile: View {
-    let label: String
-    let count: Int
-    let color: Color
-
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(count)")
-                    .font(HoshizoraTheme.uiFont(size: 20, weight: .bold))
-                    .foregroundStyle(HoshizoraTheme.textPrimary)
-                Text(label)
-                    .font(HoshizoraTheme.uiFont(size: 13, weight: .medium))
-                    .foregroundStyle(color)
-            }
-            Spacer()
-        }
         .glassCard()
     }
 }

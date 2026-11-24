@@ -4,6 +4,7 @@ struct LessonSessionView: View {
     @Environment(FlashcardStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
+    let scope: StudyScope
     @State private var index: Int = 0
     @State private var batch: [VocabItem] = []
 
@@ -26,7 +27,7 @@ struct LessonSessionView: View {
                 if index < batch.count {
                     let item = batch[index]
                     VStack(spacing: 14) {
-                        Text("Level \(item.level) • \(item.partOfSpeech)")
+                        Text("\(item.partOfSpeech) • Unit \(item.unitNumber)")
                             .font(HoshizoraTheme.uiFont(size: 12))
                             .foregroundStyle(HoshizoraTheme.textMuted)
                         Text(item.readings.joined(separator: " / "))
@@ -35,15 +36,15 @@ struct LessonSessionView: View {
                         Text(item.word)
                             .font(HoshizoraTheme.uiFont(size: 46, weight: .medium))
                             .foregroundStyle(HoshizoraTheme.textPrimary)
-                        Text(item.meanings.joined(separator: ", "))
+                        Text(item.meanings.joined(separator: "; "))
                             .font(HoshizoraTheme.uiFont(size: 22, weight: .medium))
                             .foregroundStyle(HoshizoraTheme.tierApprentice)
 
-                        if let mnemonic = item.meaningMnemonic {
+                        if let note = item.usageNote {
                             Divider().overlay(HoshizoraTheme.subtleBorder)
-                            Text(mnemonic)
+                            Text(note)
                                 .font(HoshizoraTheme.uiFont(size: 14))
-                                .foregroundStyle(HoshizoraTheme.textSecondary)
+                                .foregroundStyle(HoshizoraTheme.starGold)
                                 .multilineTextAlignment(.center)
                         }
                     }
@@ -54,20 +55,16 @@ struct LessonSessionView: View {
                     Spacer()
 
                     HStack(spacing: 12) {
-                        Button("Previous") {
-                            index = max(0, index - 1)
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(index == 0)
+                        Button("Previous") { index = max(0, index - 1) }
+                            .buttonStyle(.bordered)
+                            .disabled(index == 0)
 
                         Spacer()
 
                         if index + 1 < batch.count {
-                            Button("Next →") {
-                                index += 1
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(HoshizoraTheme.tierApprentice)
+                            Button("Next →") { index += 1 }
+                                .buttonStyle(.borderedProminent)
+                                .tint(HoshizoraTheme.tierApprentice)
                         } else {
                             Button("Unlock Apprentice I (\(batch.count))") {
                                 store.completeLessonBatch(batch.map(\.id))
@@ -78,7 +75,7 @@ struct LessonSessionView: View {
                         }
                     }
                 } else {
-                    Text("No lessons waiting.")
+                    Text("No lessons waiting in this group.")
                         .foregroundStyle(HoshizoraTheme.textSecondary)
                     Spacer()
                 }
@@ -86,7 +83,7 @@ struct LessonSessionView: View {
             .padding(20)
         }
         .onAppear {
-            batch = Array(store.availableLessons.prefix(store.settings.lessonBatchSize))
+            batch = Array(store.availableLessons(for: scope).prefix(store.settings.lessonBatchSize))
         }
     }
 }

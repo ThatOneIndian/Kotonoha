@@ -1,35 +1,44 @@
 import SwiftUI
 
-enum ActiveSessionModal: String, Identifiable {
-    case lessons
-    case reviews
+enum ActiveSessionRoute: Identifiable {
+    case lessons(StudyScope)
+    case reviews(StudyScope)
 
-    var id: String { rawValue }
+    var id: String {
+        switch self {
+        case .lessons(let scope): "lessons-\(scope.id)"
+        case .reviews(let scope): "reviews-\(scope.id)"
+        }
+    }
 }
 
 struct RootTabView: View {
     @Environment(FlashcardStore.self) private var store
     @State private var selectedTab: Int = 0
-    @State private var activeModal: ActiveSessionModal?
+    @State private var activeSession: ActiveSessionRoute?
 
     var body: some View {
         TabView(selection: $selectedTab) {
             HomeView(
-                onStartLessons: { activeModal = .lessons },
-                onStartReviews: { activeModal = .reviews },
-                onOpenAnkiImport: { selectedTab = 3 }
+                onStartLessons: { scope in activeSession = .lessons(scope) },
+                onStartReviews: { scope in activeSession = .reviews(scope) },
+                onOpenGroups: { selectedTab = 1 },
+                onOpenImport: { selectedTab = 3 }
             )
             .tabItem {
                 Label("Dashboard", systemImage: "sparkles")
             }
-            .badge(store.dueReviews.count)
+            .badge(store.dueReviews(for: .global).count)
             .tag(0)
 
-            LevelsView()
-                .tabItem {
-                    Label("Levels", systemImage: "square.stack.3d.up.fill")
-                }
-                .tag(1)
+            GroupsView(
+                onStartLessons: { id in activeSession = .lessons(.group(id)) },
+                onStartReviews: { id in activeSession = .reviews(.group(id)) }
+            )
+            .tabItem {
+                Label("Groups", systemImage: "square.stack.3d.up.fill")
+            }
+            .tag(1)
 
             BrowseCardsView()
                 .tabItem {
@@ -37,9 +46,9 @@ struct RootTabView: View {
                 }
                 .tag(2)
 
-            AnkiImportView(onImported: { selectedTab = 1 })
+            ImportView(onImported: { selectedTab = 1 })
                 .tabItem {
-                    Label("Anki Import", systemImage: "square.and.arrow.down.fill")
+                    Label("Import", systemImage: "square.and.arrow.down.fill")
                 }
                 .tag(3)
 
@@ -50,13 +59,13 @@ struct RootTabView: View {
                 .tag(4)
         }
         .tint(HoshizoraTheme.periwinkle)
-        .fullScreenCover(item: $activeModal) { modal in
-            switch modal {
-            case .lessons:
-                LessonSessionView()
+        .fullScreenCover(item: $activeSession) { route in
+            switch route {
+            case .lessons(let scope):
+                LessonSessionView(scope: scope)
                     .environment(store)
-            case .reviews:
-                ReviewSessionView()
+            case .reviews(let scope):
+                ReviewSessionView(scope: scope)
                     .environment(store)
             }
         }

@@ -30,10 +30,13 @@ import com.kotonoha.app.ui.theme.HoshizoraColors
 @Composable
 fun LessonSessionScreen(
     state: KotonohaUiState,
+    scopeGroupId: String?,
     onCompleteBatch: (List<String>) -> Unit,
     onClose: () -> Unit,
 ) {
-    val batch = remember { state.availableLessons.take(state.settings.lessonBatchSize) }
+    val batch = remember(scopeGroupId) {
+        state.availableLessons(scopeGroupId).take(state.settings.lessonBatchSize)
+    }
     var index by remember { mutableIntStateOf(0) }
     val current = batch.getOrNull(index)
 
@@ -65,9 +68,9 @@ fun LessonSessionScreen(
                 ) {
                     Text(current.readings.joinToString(" / "), color = HoshizoraColors.Periwinkle, fontSize = 18.sp)
                     Text(current.word, color = HoshizoraColors.TextPrimary, fontSize = 44.sp, fontWeight = FontWeight.Medium)
-                    Text(current.meanings.joinToString(", "), color = HoshizoraColors.TierApprentice, fontSize = 20.sp)
-                    current.meaningMnemonic?.let {
-                        Text(it, color = HoshizoraColors.TextSecondary, fontSize = 14.sp)
+                    Text(current.meanings.joinToString("; "), color = HoshizoraColors.TierApprentice, fontSize = 20.sp)
+                    current.usageNote?.let {
+                        Text(it, color = HoshizoraColors.StarGold, fontSize = 14.sp)
                     }
                 }
             }
@@ -89,7 +92,7 @@ fun LessonSessionScreen(
                 )
             }
         } else {
-            Text("No lessons waiting.", color = HoshizoraColors.TextSecondary)
+            Text("No lessons waiting in this scope.", color = HoshizoraColors.TextSecondary)
             Spacer(Modifier.weight(1f))
         }
     }

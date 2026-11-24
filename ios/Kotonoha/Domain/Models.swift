@@ -49,18 +49,39 @@ enum SrsStage: Int, Codable, CaseIterable, Comparable {
 }
 
 enum SrsTier: String, Codable, CaseIterable {
-    case locked
-    case lesson
-    case apprentice
-    case guru
-    case master
-    case enlightened
-    case burned
+    case locked, lesson, apprentice, guru, master, enlightened, burned
 }
 
 enum PromptKind: String, Codable {
-    case reading
-    case meaning
+    case reading, meaning
+}
+
+enum GroupCategory: String, Codable, CaseIterable, Identifiable {
+    case classCourse = "Class"
+    case jlpt = "JLPT"
+    case anki = "Anki"
+    case custom = "Custom"
+
+    var id: String { rawValue }
+}
+
+enum GroupProgressionMode: String, Codable, CaseIterable, Identifiable {
+    case open = "Open Bucket"
+    case leveled = "Leveled (90% Guru Gate)"
+
+    var id: String { rawValue }
+}
+
+enum StudyScope: Hashable, Identifiable {
+    case global
+    case group(String)
+
+    var id: String {
+        switch self {
+        case .global: "global"
+        case .group(let id): "group:\(id)"
+        }
+    }
 }
 
 enum AnkiProgressMode: String, Codable, CaseIterable, Identifiable {
@@ -75,27 +96,31 @@ struct ContextSentence: Codable, Hashable {
     var en: String
 }
 
-struct VocabDeck: Identifiable, Codable, Hashable {
+struct StudyGroup: Identifiable, Codable, Hashable {
     var id: String
     var name: String
     var jpSubtitle: String
     var description: String
-    var isAnkiImport: Bool = false
+    var category: GroupCategory
+    var jlptBadge: String?
+    var progressionMode: GroupProgressionMode = .open
+    var includeInGlobalQueue: Bool = true
+    var shareCode: String?
     var createdAt: Date = .now
 }
 
 struct VocabItem: Identifiable, Codable, Hashable {
     var id: String
-    var deckId: String
-    var level: Int
+    var groupId: String
+    var unitNumber: Int = 1
     var word: String
     var readings: [String]
     var meanings: [String]
     var userSynonyms: [String] = []
     var partOfSpeech: String
     var pitchAccent: String?
+    var usageNote: String?
     var meaningMnemonic: String?
-    var readingMnemonic: String?
     var contextSentences: [ContextSentence] = []
     var unlocked: Bool = true
     var srsStage: SrsStage = .lesson

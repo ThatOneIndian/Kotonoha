@@ -10,6 +10,7 @@ struct ReviewSessionView: View {
     @Environment(FlashcardStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
+    let scope: StudyScope
     @State private var queue: [ReviewPromptTask] = []
     @State private var completedHalves: [String: Int] = [:]
     @State private var mistakes: [String: Int] = [:]
@@ -90,7 +91,7 @@ struct ReviewSessionView: View {
                         Text("All Reviews Done!")
                             .font(HoshizoraTheme.displayFont(size: 28))
                             .foregroundStyle(HoshizoraTheme.textPrimary)
-                        Button("Return to Dashboard") { dismiss() }
+                        Button("Return") { dismiss() }
                             .buttonStyle(.borderedProminent)
                             .tint(HoshizoraTheme.periwinkle)
                     }
@@ -102,7 +103,7 @@ struct ReviewSessionView: View {
             .padding(20)
         }
         .onAppear {
-            queue = store.dueReviews.flatMap { item in
+            queue = store.dueReviews(for: scope).flatMap { item in
                 [ReviewPromptTask(item: item, kind: .reading), ReviewPromptTask(item: item, kind: .meaning)]
             }
         }
@@ -142,7 +143,7 @@ struct ReviewSessionView: View {
             mistakes[task.item.id, default: 0] += 1
             let expected = task.kind == .reading
                 ? task.item.readings.joined(separator: " / ")
-                : task.item.meanings.joined(separator: ", ")
+                : task.item.meanings.joined(separator: "; ")
             feedback = "Expected: \(expected)"
         }
     }

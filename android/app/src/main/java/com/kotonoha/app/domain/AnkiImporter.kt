@@ -10,7 +10,7 @@ data class AnkiParsedNote(
     val word: String,
     val reading: String,
     val meaning: String,
-    val sentenceJa: String = "",
+    val usageNote: String = "",
     val intervalDays: Double = 0.0,
 )
 
@@ -28,6 +28,17 @@ object AnkiImporter {
         return word to reading
     }
 
+    /** Parses numbered class worksheets / PDF table rows (`1 注文 ちゅうもん to order...`). */
+    fun parseClassHandout(text: String): List<AnkiParsedNote> =
+        text.lineSequence().mapNotNull { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("JAPN")) return@mapNotNull null
+            val stripped = trimmed.replace(Regex("^\\d+[.)\\s\\t]+"), "")
+            val parts = stripped.split(Regex("\\s+"), limit = 3)
+            if (parts.size < 3) null
+            else AnkiParsedNote(word = parts[0], reading = parts[1], meaning = parts[2], usageNote = parts[2])
+        }.toList()
+
     fun parseTextExport(text: String): List<AnkiParsedNote> {
         var separator = '\t'
         return text.lineSequence().mapNotNull { line ->
@@ -43,14 +54,13 @@ object AnkiImporter {
             val (word, bracketReading) = splitBracketNotation(cols[0])
             val reading = if (cols.size >= 3) cleanField(cols[1]) else bracketReading
             val meaning = if (cols.size >= 3) cleanField(cols[2]) else cleanField(cols[1])
-            val sentence = if (cols.size >= 4) cleanField(cols[3]) else ""
+            val note = if (cols.size >= 4) cleanField(cols[3]) else ""
             val ivl = if (cols.size >= 5) cleanField(cols[4]).toDoubleOrNull() ?: 0.0 else 0.0
             if (word.isEmpty() || meaning.isEmpty()) null
-            else AnkiParsedNote(word, reading.ifEmpty { word }, meaning, sentence, ivl)
+            else AnkiParsedNote(word, reading.ifEmpty { word }, meaning, note, ivl)
         }.toList()
     }
 
-    /** Extracts `collection.anki21` / `collection.anki2` from an `.apkg` stream and reads `notes` + `cards.ivl`. */
     fun parseApkgStream(apkgStream: InputStream, cacheDir: File): List<AnkiParsedNote> {
         val tempDb = File(cacheDir, "anki_import_${System.currentTimeMillis()}.sqlite")
         try {
@@ -69,13 +79,7 @@ object AnkiImporter {
             val notes = mutableListOf<AnkiParsedNote>()
             SQLiteDatabase.openDatabase(tempDb.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
                 db.rawQuery(
-                    """
-                    SELECT n.flds, COALESCE(MAX(c.ivl), 0)
-                    FROM notes n
-                    LEFT JOIN cards c ON c.nid = n.id
-                    GROUP BY n.id
-                    LIMIT 2000
-                    """.trimIndent(),
+                    "SELECT n.flds, COALESCE(MAX(c.ivl), 0) FROM notes n LEFT JOIN cards c ON c.nid = n.id GROUP BY n.id LIMIT 2000",
                     null,
                 ).use { cursor ->
                     while (cursor.moveToNext()) {
@@ -100,27 +104,26 @@ object AnkiImporter {
 
     fun toVocabItems(
         notes: List<AnkiParsedNote>,
-        deckId: String,
+        groupId: String,
+        unitNumber: Int = 1,
         mode: AnkiProgressMode,
         now: Long = System.currentTimeMillis(),
-    ): List<VocabItem> = notes.mapIndexed { index, note ->
-        val level = (index / 10) + 1
+    ): List<VocabItem> = notes.map { note ->
         val stage = if (mode == AnkiProgressMode.MAP_INTERVALS) {
             WaniKaniSrsEngine.mapAnkiIntervalToStage(note.intervalDays)
         } else {
             SrsStage.LESSON
         }
-        val unlocked = if (mode == AnkiProgressMode.MAP_INTERVALS) stage.code > 0 || level == 1 else level == 1
         VocabItem(
-            id = "anki-${UUID.randomUUID()}",
-            deckId = deckId,
-            level = level,
+            id = "imp-${UUID.randomUUID()}",
+            groupId = groupId,
+            unitNumber = unitNumber,
             word = note.word,
             readings = listOf(note.reading),
-            meanings = note.meaning.split(",").map { it.trim() }.filter { it.isNotEmpty() },
+            meanings = note.meaning.split(",", ";").map { it.trim() }.filter { it.isNotEmpty() },
             partOfSpeech = "Vocabulary",
-            contextSentences = if (note.sentenceJa.isEmpty()) emptyList() else listOf(ContextSentence(note.sentenceJa, "")),
-            unlocked = unlocked,
+            usageNote = note.usageNote.ifEmpty { null },
+            unlocked = true,
             srsStage = stage,
             nextReviewAt = stage.intervalMs?.let { now + it },
         )

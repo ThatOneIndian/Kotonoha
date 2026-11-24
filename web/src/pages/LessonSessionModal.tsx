@@ -1,12 +1,24 @@
 import { useState } from 'react';
 import { RubyText } from '../components/RubyText';
-import { isLessonAvailable } from '../domain/wanikaniSrs';
+import { filterItemsByScope, isLessonAvailable } from '../domain/wanikaniSrs';
 import { useFlashcards } from '../store/FlashcardContext';
 
-export function LessonSessionModal({ onClose }: { onClose: () => void }) {
-  const { items, settings, completeLessonBatch } = useFlashcards();
+interface LessonSessionModalProps {
+  scope: 'global' | string;
+  onClose: () => void;
+}
+
+export function LessonSessionModal({ scope, onClose }: LessonSessionModalProps) {
+  const { items, groups, settings, completeLessonBatch } = useFlashcards();
+  const scopeLabel =
+    scope === 'global'
+      ? 'Combined Active Groups'
+      : groups.find((g) => g.id === scope)?.name ?? 'Study Group';
+
   const [batch] = useState(() =>
-    items.filter(isLessonAvailable).slice(0, settings.lessonBatchSize)
+    filterItemsByScope(items, groups, scope)
+      .filter(isLessonAvailable)
+      .slice(0, settings.lessonBatchSize)
   );
   const [index, setIndex] = useState(0);
   const [completed, setCompleted] = useState(false);
@@ -16,7 +28,7 @@ export function LessonSessionModal({ onClose }: { onClose: () => void }) {
       <div className="glass-card" style={{ textAlign: 'center', padding: '3rem' }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '2rem' }}>No Lessons Waiting</h2>
         <button className="btn btn-primary" style={{ marginTop: '1rem' }} onClick={onClose}>
-          Return to Dashboard
+          Return
         </button>
       </div>
     );
@@ -32,10 +44,10 @@ export function LessonSessionModal({ onClose }: { onClose: () => void }) {
           Lesson Batch Complete!
         </h2>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-          {batch.length} vocabulary items entered your review queue (first review in 4 hours).
+          {batch.length} vocabulary items in <strong>{scopeLabel}</strong> entered Apprentice I reviews (4h).
         </p>
         <button className="btn btn-primary" onClick={onClose}>
-          Back to Dashboard
+          Back
         </button>
       </div>
     );
@@ -47,7 +59,7 @@ export function LessonSessionModal({ onClose }: { onClose: () => void }) {
     <section>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
         <span style={{ color: 'var(--tier-apprentice)', fontWeight: 600 }}>
-          Lesson {index + 1} of {batch.length} • Level {current.level}
+          {scopeLabel} • Lesson {index + 1} of {batch.length}
         </span>
         <button className="btn" onClick={onClose}>
           Exit Lessons
@@ -55,42 +67,33 @@ export function LessonSessionModal({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="glass-card" style={{ padding: '2.5rem 2rem' }}>
-        <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+        <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-            {current.partOfSpeech} {current.pitchAccent ? `• ${current.pitchAccent}` : ''}
+            {current.partOfSpeech} • Unit {current.unitNumber}
           </div>
           <div style={{ fontSize: '3.4rem', fontWeight: 500 }}>
             <RubyText kanji={current.word} furigana={current.readings[0]} />
           </div>
           <div style={{ fontSize: '1.5rem', marginTop: '0.5rem', color: 'var(--accent-periwinkle)' }}>
-            {current.meanings.join(', ')}
+            {current.meanings.join('; ')}
           </div>
         </div>
 
-        <div style={{ display: 'grid', gap: '1rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '1.5rem' }}>
+        <div style={{ display: 'grid', gap: '1rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '1.25rem' }}>
+          {current.usageNote && (
+            <div>
+              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                Class Usage / Expression Note
+              </div>
+              <p style={{ color: 'var(--star-gold)', marginTop: '0.25rem' }}>{current.usageNote}</p>
+            </div>
+          )}
           {current.meaningMnemonic && (
             <div>
               <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Meaning Mnemonic
+                Mnemonic
               </div>
               <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>{current.meaningMnemonic}</p>
-            </div>
-          )}
-          {current.readingMnemonic && (
-            <div>
-              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Reading Mnemonic
-              </div>
-              <p style={{ color: 'var(--text-secondary)', marginTop: '0.25rem' }}>{current.readingMnemonic}</p>
-            </div>
-          )}
-          {current.contextSentences[0] && (
-            <div>
-              <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Context Sentence
-              </div>
-              <p style={{ marginTop: '0.25rem' }}>{current.contextSentences[0].ja}</p>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>{current.contextSentences[0].en}</p>
             </div>
           )}
         </div>

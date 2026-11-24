@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { evaluateMeaning, evaluateReading, toHiragana } from '../domain/kana';
 import { PromptKind, VocabItem } from '../domain/models';
-import { isReviewDue, STAGE_NAMES } from '../domain/wanikaniSrs';
+import { filterItemsByScope, isReviewDue, STAGE_NAMES } from '../domain/wanikaniSrs';
 import { useFlashcards } from '../store/FlashcardContext';
 
 interface PromptTask {
@@ -9,11 +9,20 @@ interface PromptTask {
   kind: PromptKind;
 }
 
-export function ReviewSessionModal({ onClose }: { onClose: () => void }) {
-  const { items, submitItemReview } = useFlashcards();
+interface ReviewSessionModalProps {
+  scope: 'global' | string;
+  onClose: () => void;
+}
+
+export function ReviewSessionModal({ scope, onClose }: ReviewSessionModalProps) {
+  const { items, groups, submitItemReview } = useFlashcards();
+  const scopeLabel =
+    scope === 'global'
+      ? 'Combined Active Groups'
+      : groups.find((g) => g.id === scope)?.name ?? 'Study Group';
 
   const [queue, setQueue] = useState<PromptTask[]>(() => {
-    const dueItems = items.filter((i) => isReviewDue(i));
+    const dueItems = filterItemsByScope(items, groups, scope).filter((i) => isReviewDue(i));
     const tasks: PromptTask[] = [];
     for (const item of dueItems) {
       tasks.push({ item, kind: 'reading' }, { item, kind: 'meaning' });
@@ -37,13 +46,13 @@ export function ReviewSessionModal({ onClose }: { onClose: () => void }) {
     return (
       <div className="glass-card" style={{ textAlign: 'center', padding: '3rem' }}>
         <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '2.2rem', marginBottom: '0.5rem' }}>
-          Review Session Complete!
+          {scopeLabel}: Reviews Complete!
         </h2>
         <p style={{ color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
-          Every due Reading and Meaning prompt has been graded.
+          Every due Reading and Meaning prompt in this scope has been graded.
         </p>
         <button className="btn btn-primary" onClick={onClose}>
-          Back to Dashboard
+          Return
         </button>
       </div>
     );
@@ -53,11 +62,6 @@ export function ReviewSessionModal({ onClose }: { onClose: () => void }) {
     setInput(current.kind === 'reading' ? toHiragana(val, false) : val);
   };
 
-  const advanceNext = () => {
-    setInput('');
-    setFeedback({ status: 'idle' });
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -65,10 +69,10 @@ export function ReviewSessionModal({ onClose }: { onClose: () => void }) {
       if (feedback.status === 'correct') {
         setQueue((q) => q.slice(1));
       } else {
-        // Re-queue missed prompt at the back of the session, WaniKani-style
         setQueue((q) => [...q.slice(1), q[0]]);
       }
-      advanceNext();
+      setInput('');
+      setFeedback({ status: 'idle' });
       return;
     }
 
@@ -101,7 +105,7 @@ export function ReviewSessionModal({ onClose }: { onClose: () => void }) {
       setFeedback({
         status: 'correct',
         message: verdict.closeMatch
-          ? `Close enough! (${current.item.meanings.join(', ')}) — Press Enter`
+          ? `Close enough! (${current.item.meanings.join('; ')}) — Press Enter`
           : 'Correct! Press Enter to continue.',
         stageBanner,
       });
@@ -113,7 +117,7 @@ export function ReviewSessionModal({ onClose }: { onClose: () => void }) {
       const expected =
         current.kind === 'reading'
           ? current.item.readings.join(' / ')
-          : current.item.meanings.join(', ');
+          : current.item.meanings.join('; ');
       setFeedback({
         status: 'wrong',
         message: `Expected: ${expected} — Press Enter to re-queue`,
@@ -125,7 +129,7 @@ export function ReviewSessionModal({ onClose }: { onClose: () => void }) {
     <section>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
         <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-          Prompts Remaining: {queue.length}
+          {scopeLabel} • Prompts Remaining: {queue.length}
         </span>
         <button className="btn" onClick={onClose}>
           Wrap Up
