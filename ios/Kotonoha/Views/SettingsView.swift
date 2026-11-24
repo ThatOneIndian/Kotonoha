@@ -17,18 +17,17 @@ struct SettingsView: View {
                             .foregroundStyle(HoshizoraTheme.textPrimary)
 
                         VStack(spacing: 16) {
-                            Toggle("Show Furigana on Front", isOn: $bindableStore.settings.showFuriganaOnFront)
-                                .tint(HoshizoraTheme.periwinkle)
-
-                            Toggle("Show Romaji on Back", isOn: $bindableStore.settings.showRomaji)
-                                .tint(HoshizoraTheme.periwinkle)
-
                             Stepper(
-                                "Daily New Limit: \(store.settings.dailyNewLimit)",
-                                value: $bindableStore.settings.dailyNewLimit,
-                                in: 0...500,
-                                step: 5
+                                "Lesson Batch Size: \(store.settings.lessonBatchSize)",
+                                value: $bindableStore.settings.lessonBatchSize,
+                                in: 1...25
                             )
+
+                            Toggle(
+                                "Show Pitch Accent After Answering",
+                                isOn: $bindableStore.settings.showPitchAccentInReview
+                            )
+                            .tint(HoshizoraTheme.periwinkle)
                         }
                         .foregroundStyle(HoshizoraTheme.textPrimary)
                         .glassCard()
@@ -36,7 +35,7 @@ struct SettingsView: View {
                         Button(role: .destructive) {
                             store.resetToSeedData()
                         } label: {
-                            Text("Reset to Seed Decks")
+                            Text("Reset to Factory Vocabulary Levels")
                                 .font(HoshizoraTheme.uiFont(size: 15, weight: .medium))
                                 .frame(maxWidth: .infinity)
                         }

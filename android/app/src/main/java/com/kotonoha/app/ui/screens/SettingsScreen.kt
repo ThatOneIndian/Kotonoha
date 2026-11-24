@@ -31,13 +31,11 @@ fun SettingsScreen(
     onReset: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
+        modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
-            text = "Settings",
+            "Settings",
             color = HoshizoraColors.TextPrimary,
             fontFamily = FontFamily.Serif,
             fontSize = 30.sp,
@@ -50,37 +48,33 @@ fun SettingsScreen(
             border = BorderStroke(1.dp, HoshizoraColors.SubtleBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Show Furigana on Front", color = HoshizoraColors.TextPrimary)
+                    Text("Lesson Batch Size: ${state.settings.lessonBatchSize}", color = HoshizoraColors.TextPrimary)
+                    Spacer(Modifier.weight(1f))
+                    OutlinedButton(
+                        onClick = {
+                            val next = if (state.settings.lessonBatchSize >= 15) 5 else state.settings.lessonBatchSize + 5
+                            onUpdateSettings { it.copy(lessonBatchSize = next) }
+                        }
+                    ) {
+                        Text("Cycle (5/10/15)")
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Show Pitch Accent in Review", color = HoshizoraColors.TextPrimary)
                     Spacer(Modifier.weight(1f))
                     Switch(
-                        checked = state.settings.showFuriganaOnFront,
+                        checked = state.settings.showPitchAccentInReview,
                         onCheckedChange = { checked ->
-                            onUpdateSettings { it.copy(showFuriganaOnFront = checked) }
+                            onUpdateSettings { it.copy(showPitchAccentInReview = checked) }
                         },
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Show Romaji on Back", color = HoshizoraColors.TextPrimary)
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = state.settings.showRomaji,
-                        onCheckedChange = { checked ->
-                            onUpdateSettings { it.copy(showRomaji = checked) }
-                        },
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onReset,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Reset to Seed Decks", color = HoshizoraColors.RatingAgain)
+                OutlinedButton(onClick = onReset, modifier = Modifier.fillMaxWidth()) {
+                    Text("Reset to Factory Vocabulary Levels", color = HoshizoraColors.StatusWrong)
                 }
             }
         }

@@ -1,43 +1,41 @@
-# Kotonoha (言の葉) — Japanese SRS Flashcards
+# Kotonoha (言の葉) — WaniKani-Style Japanese Vocabulary SRS
 
-On-device Japanese spaced repetition flashcards built natively for **iOS**, **Android**, and the **Web**, unified by the **Hoshizora (星空)** celestial design language and an **Anki-style SM-2** scheduling engine.
+On-device Japanese vocabulary spaced repetition built natively for **iOS**, **Android**, and the **Web**, combining **WaniKani-style leveled SRS mechanics** with **Anki `.apkg` / `.tsv` deck importing** under the **Hoshizora (星空)** celestial design language.
+
+## Core Mechanics
+
+1. **9-Stage Fixed SRS Progression (`Lesson → Burned`)**:
+   - **Stage 0 (`Lesson`)** → **Apprentice I–IV** (`4h`, `8h`, `23h`, `47h`) → **Guru I–II** (`1w`, `2w`) → **Master** (`1mo`) → **Enlightened** (`4mo`) → **Burned** (retired).
+   - Stage drops follow WaniKani’s penalty formula: `max(1, stage - ceil(mistakes / 2) * penaltyFactor)` (`penaltyFactor = 2` for Guru+ items, `1` for Apprentice).
+2. **Separate Lessons & Reviews Queues**:
+   - Unlocked vocabulary starts in **Lessons** (learned in batches of 5 with readings, meanings, pitch accent, mnemonics, and context sentences) before graduating to **Apprentice I**.
+3. **Typed Reading & Meaning Prompts + Built-In Romaji → Kana IME**:
+   - Reviews test **Reading** (live Romaji → Hiragana conversion) and **Meaning** (English with typo tolerance & synonyms) independently; items change SRS stage once both halves are answered.
+   - Wrong-script answers (e.g., romaji leftovers or typing English into the reading prompt) trigger a non-penalizing shake prompt.
+4. **Level Progression (90% Guru Gate)**:
+   - Reaching **Guru I+** (`stage >= 5`) on 90% of a level’s vocabulary automatically unlocks the next level into the **Lessons** queue.
+5. **Anki Importer (`.apkg` & `.txt` / `.tsv`)**:
+   - Parses Anki `.apkg` SQLite collections (`collection.anki21` / `collection.anki2` `notes` + `cards.ivl`) and `.txt`/`.tsv` exports, cleans HTML / `[sound:...]` / `漢字[かんじ]` furigana tags, and lets users choose between **mapping Anki intervals to Apprentice..Burned** or **starting all items in Lessons**.
 
 ## Repository Layout
 
 | Directory | Target | Stack |
 | --- | --- | --- |
-| [`ios/`](./ios) | Native iOS App | Swift 5.9+, SwiftUI, Observation (`@Observable`), iOS 17+ |
-| [`android/`](./android) | Native Android App | Kotlin 2.1, Jetpack Compose, Material 3, StateFlow, Min SDK 26 |
-| [`web/`](./web) | React Website | React 19, TypeScript, Vite, HTML5 `<canvas>` & semantic `<ruby>` |
+| [`ios/`](./ios) | Native iOS App | Swift, SwiftUI, `@Observable`, Native `SQLite3`, iOS 17+ |
+| [`android/`](./android) | Native Android App | Kotlin 2.1, Jetpack Compose, Material 3, Android `SQLiteDatabase`, Min SDK 26 |
+| [`web/`](./web) | React Website | React 19, TypeScript, Vite, HTML5 `<canvas>` & `<ruby>` |
 
-All Expo and React Native dependencies have been removed.
-
-## Hoshizora Design Tokens
-
-- **Celestial Canvas**: `#0B0C1A` with deterministic `#F5E9C9` starfield backdrop
-- **Glass Surfaces**: `#12132A` (cards) and `#161836` (elevated controls) with subtle `7%` white borders
-- **Semantic Rating Palette**:
-  - **Again**: `#FF3B30`
-  - **Hard**: `#FF9F0A`
-  - **Good / Accent**: `#7C9EF8` (Periwinkle)
-  - **Easy**: `#34C759`
-
-## Getting Started
+## Running Locally
 
 ### iOS (`ios/`)
-
-Open `ios/Kotonoha.xcodeproj` in Xcode 16+ and run the **Kotonoha** scheme on any iOS 17+ Simulator or device:
-
 ```bash
 open ios/Kotonoha.xcodeproj
 ```
 
 ### Android (`android/`)
-
-Open the `android/` folder in Android Studio (Ladybug or newer), let Gradle sync, and run the `app` configuration on an Android emulator or device.
+Open `android/` in Android Studio, sync Gradle, and run `app`.
 
 ### Website (`web/`)
-
 ```bash
 cd web
 npm install

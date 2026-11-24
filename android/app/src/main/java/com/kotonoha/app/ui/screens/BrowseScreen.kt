@@ -31,22 +31,20 @@ import com.kotonoha.app.ui.theme.HoshizoraColors
 @Composable
 fun BrowseScreen(state: KotonohaUiState) {
     var query by rememberSaveable { mutableStateOf("") }
-    val filtered = state.cards.filter { card ->
+    val filtered = state.items.filter { item ->
         val q = query.trim()
         q.isEmpty() ||
-            card.kanji.contains(q, ignoreCase = true) ||
-            card.furigana.contains(q, ignoreCase = true) ||
-            card.meaning.contains(q, ignoreCase = true)
+            item.word.contains(q, ignoreCase = true) ||
+            item.readings.any { it.contains(q, ignoreCase = true) } ||
+            item.meanings.any { it.contains(q, ignoreCase = true) }
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
+        modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Cards",
+            "Vocabulary",
             color = HoshizoraColors.TextPrimary,
             fontFamily = FontFamily.Serif,
             fontSize = 30.sp,
@@ -56,13 +54,13 @@ fun BrowseScreen(state: KotonohaUiState) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Search kanji, kana, or meaning") },
+            placeholder = { Text("Search word, reading, or meaning") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
         )
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(filtered, key = { it.id }) { card ->
+            items(filtered, key = { it.id }) { item ->
                 Surface(
                     color = HoshizoraColors.GlassSurface,
                     shape = RoundedCornerShape(16.dp),
@@ -73,13 +71,17 @@ fun BrowseScreen(state: KotonohaUiState) {
                         modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
-                            Text(card.furigana, color = HoshizoraColors.Periwinkle, fontSize = 12.sp)
-                            Text(card.kanji, color = HoshizoraColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-                            Text(card.meaning, color = HoshizoraColors.TextSecondary, fontSize = 14.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text(item.readings.joinToString(" / "), color = HoshizoraColors.Periwinkle, fontSize = 12.sp)
+                            Text(item.word, color = HoshizoraColors.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                            Text(item.meanings.joinToString(", "), color = HoshizoraColors.TextSecondary, fontSize = 14.sp)
                         }
-                        Spacer(Modifier.weight(1f))
-                        Text(card.srs.status.name, color = HoshizoraColors.Periwinkle, fontSize = 11.sp)
+                        Text(
+                            if (item.unlocked) item.srsStage.label else "Locked",
+                            color = HoshizoraColors.forTier(item.tier),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
             }

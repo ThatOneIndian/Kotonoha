@@ -1,20 +1,23 @@
 import { useState } from 'react';
 import { Starfield } from './components/Starfield';
-import { getDeckCounts } from './domain/sm2';
+import { getSrsSpread } from './domain/wanikaniSrs';
+import { AnkiImportPage } from './pages/AnkiImportPage';
 import { BrowsePage } from './pages/BrowsePage';
-import { DecksPage } from './pages/DecksPage';
 import { HomePage } from './pages/HomePage';
+import { LessonSessionModal } from './pages/LessonSessionModal';
+import { LevelsPage } from './pages/LevelsPage';
+import { ReviewSessionModal } from './pages/ReviewSessionModal';
 import { SettingsPage } from './pages/SettingsPage';
-import { StudyModal } from './pages/StudyModal';
 import { FlashcardProvider, useFlashcards } from './store/FlashcardContext';
 
-type Tab = 'home' | 'decks' | 'browse' | 'settings';
+type Tab = 'home' | 'levels' | 'browse' | 'anki' | 'settings';
+type ActiveModal = 'none' | 'lessons' | 'reviews';
 
 function AppShell() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
-  const [studyDeckId, setStudyDeckId] = useState<string | null>(null);
-  const { cards } = useFlashcards();
-  const { totalDue } = getDeckCounts(cards);
+  const [modal, setModal] = useState<ActiveModal>('none');
+  const { items } = useFlashcards();
+  const spread = getSrsSpread(items);
 
   return (
     <div className="app-shell">
@@ -27,61 +30,51 @@ function AppShell() {
         </div>
 
         <nav className="nav-tabs" aria-label="Main Navigation">
-          <button
-            className={`nav-tab ${activeTab === 'home' ? 'active' : ''}`}
-            onClick={() => {
-              setStudyDeckId(null);
-              setActiveTab('home');
-            }}
-          >
-            Home
-          </button>
-          <button
-            className={`nav-tab ${activeTab === 'decks' ? 'active' : ''}`}
-            onClick={() => {
-              setStudyDeckId(null);
-              setActiveTab('decks');
-            }}
-          >
-            Decks
-            {totalDue > 0 && <span className="due-badge">{totalDue > 99 ? '99+' : totalDue}</span>}
-          </button>
-          <button
-            className={`nav-tab ${activeTab === 'browse' ? 'active' : ''}`}
-            onClick={() => {
-              setStudyDeckId(null);
-              setActiveTab('browse');
-            }}
-          >
-            Cards
-          </button>
-          <button
-            className={`nav-tab ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => {
-              setStudyDeckId(null);
-              setActiveTab('settings');
-            }}
-          >
-            Settings
-          </button>
+          {(
+            [
+              ['home', 'Dashboard'],
+              ['levels', 'Levels'],
+              ['browse', 'Vocabulary'],
+              ['anki', 'Anki Import'],
+              ['settings', 'Settings'],
+            ] as const
+          ).map(([tab, label]) => (
+            <button
+              key={tab}
+              className={`nav-tab ${activeTab === tab && modal === 'none' ? 'active' : ''}`}
+              onClick={() => {
+                setModal('none');
+                setActiveTab(tab);
+              }}
+            >
+              {label}
+              {tab === 'home' && spread.reviewsDue > 0 && (
+                <span className="pill-badge">{spread.reviewsDue}</span>
+              )}
+            </button>
+          ))}
         </nav>
       </header>
 
       <main className="page-container">
-        {studyDeckId ? (
-          <StudyModal deckId={studyDeckId} onClose={() => setStudyDeckId(null)} />
+        {modal === 'lessons' ? (
+          <LessonSessionModal onClose={() => setModal('none')} />
+        ) : modal === 'reviews' ? (
+          <ReviewSessionModal onClose={() => setModal('none')} />
         ) : (
           <>
             {activeTab === 'home' && (
               <HomePage
-                onStartStudy={(deckId) => setStudyDeckId(deckId)}
-                onNavigateDecks={() => setActiveTab('decks')}
+                onStartLessons={() => setModal('lessons')}
+                onStartReviews={() => setModal('reviews')}
+                onOpenAnkiImport={() => setActiveTab('anki')}
               />
             )}
-            {activeTab === 'decks' && (
-              <DecksPage onStartStudy={(deckId) => setStudyDeckId(deckId)} />
-            )}
+            {activeTab === 'levels' && <LevelsPage />}
             {activeTab === 'browse' && <BrowsePage />}
+            {activeTab === 'anki' && (
+              <AnkiImportPage onImported={() => setActiveTab('levels')} />
+            )}
             {activeTab === 'settings' && <SettingsPage />}
           </>
         )}

@@ -1,49 +1,64 @@
 import SwiftUI
 
-struct StudySessionRoute: Identifiable {
-    let id: String // deckId or "all"
+enum ActiveSessionModal: String, Identifiable {
+    case lessons
+    case reviews
+
+    var id: String { rawValue }
 }
 
 struct RootTabView: View {
     @Environment(FlashcardStore.self) private var store
     @State private var selectedTab: Int = 0
-    @State private var activeStudyRoute: StudySessionRoute?
+    @State private var activeModal: ActiveSessionModal?
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            HomeView(onStartStudy: { deckId in
-                activeStudyRoute = StudySessionRoute(id: deckId)
-            })
+            HomeView(
+                onStartLessons: { activeModal = .lessons },
+                onStartReviews: { activeModal = .reviews },
+                onOpenAnkiImport: { selectedTab = 3 }
+            )
             .tabItem {
-                Label("Home", systemImage: "house.fill")
+                Label("Dashboard", systemImage: "sparkles")
             }
+            .badge(store.dueReviews.count)
             .tag(0)
 
-            DecksView(onStartStudy: { deckId in
-                activeStudyRoute = StudySessionRoute(id: deckId)
-            })
-            .tabItem {
-                Label("Decks", systemImage: "square.stack.3d.up.fill")
-            }
-            .badge(store.totalDueCount)
-            .tag(1)
+            LevelsView()
+                .tabItem {
+                    Label("Levels", systemImage: "square.stack.3d.up.fill")
+                }
+                .tag(1)
 
             BrowseCardsView()
                 .tabItem {
-                    Label("Cards", systemImage: "magnifyingglass")
+                    Label("Vocab", systemImage: "character.book.closed.fill.ja")
                 }
                 .tag(2)
+
+            AnkiImportView(onImported: { selectedTab = 1 })
+                .tabItem {
+                    Label("Anki Import", systemImage: "square.and.arrow.down.fill")
+                }
+                .tag(3)
 
             SettingsView()
                 .tabItem {
                     Label("Settings", systemImage: "gearshape.fill")
                 }
-                .tag(3)
+                .tag(4)
         }
         .tint(HoshizoraTheme.periwinkle)
-        .fullScreenCover(item: $activeStudyRoute) { route in
-            StudySessionView(deckId: route.id)
-                .environment(store)
+        .fullScreenCover(item: $activeModal) { modal in
+            switch modal {
+            case .lessons:
+                LessonSessionView()
+                    .environment(store)
+            case .reviews:
+                ReviewSessionView()
+                    .environment(store)
+            }
         }
     }
 }

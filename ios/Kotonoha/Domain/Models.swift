@@ -1,99 +1,133 @@
 import Foundation
 
-enum CardStatus: String, Codable, CaseIterable {
-    case new
-    case learning
-    case review
-    case relearning
-}
+enum SrsStage: Int, Codable, CaseIterable, Comparable {
+    case lesson = 0
+    case apprentice1 = 1
+    case apprentice2 = 2
+    case apprentice3 = 3
+    case apprentice4 = 4
+    case guru1 = 5
+    case guru2 = 6
+    case master = 7
+    case enlightened = 8
+    case burned = 9
 
-enum Rating: Int, Codable, CaseIterable, Identifiable {
-    case again = 1
-    case hard = 2
-    case good = 3
-    case easy = 4
-
-    var id: Int { rawValue }
+    static func < (lhs: SrsStage, rhs: SrsStage) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
 
     var title: String {
         switch self {
-        case .again: "Again"
-        case .hard: "Hard"
-        case .good: "Good"
-        case .easy: "Easy"
+        case .lesson: "Lesson"
+        case .apprentice1: "Apprentice I"
+        case .apprentice2: "Apprentice II"
+        case .apprentice3: "Apprentice III"
+        case .apprentice4: "Apprentice IV"
+        case .guru1: "Guru I"
+        case .guru2: "Guru II"
+        case .master: "Master"
+        case .enlightened: "Enlightened"
+        case .burned: "Burned"
+        }
+    }
+
+    var intervalSeconds: TimeInterval? {
+        let hour = 3_600.0
+        let day = 86_400.0
+        return switch self {
+        case .lesson, .burned: nil
+        case .apprentice1: 4 * hour
+        case .apprentice2: 8 * hour
+        case .apprentice3: 23 * hour
+        case .apprentice4: 47 * hour
+        case .guru1: 7 * day
+        case .guru2: 14 * day
+        case .master: 30 * day
+        case .enlightened: 120 * day
         }
     }
 }
 
-enum StudyStyle: String, Codable, CaseIterable {
-    case flashcards
-    case reading
+enum SrsTier: String, Codable, CaseIterable {
+    case locked
+    case lesson
+    case apprentice
+    case guru
+    case master
+    case enlightened
+    case burned
 }
 
-struct Deck: Identifiable, Codable, Hashable {
+enum PromptKind: String, Codable {
+    case reading
+    case meaning
+}
+
+enum AnkiProgressMode: String, Codable, CaseIterable, Identifiable {
+    case mapIntervals = "Map Anki Intervals → SRS Stages"
+    case startInLessons = "Start All in Lessons (Stage 0)"
+
+    var id: String { rawValue }
+}
+
+struct ContextSentence: Codable, Hashable {
+    var ja: String
+    var en: String
+}
+
+struct VocabDeck: Identifiable, Codable, Hashable {
     var id: String
     var name: String
     var jpSubtitle: String
     var description: String
-    var category: String
-    var createdAt: Date
+    var isAnkiImport: Bool = false
+    var createdAt: Date = .now
 }
 
-struct SrsState: Codable, Hashable {
-    var status: CardStatus = .new
-    var interval: Double = 0 // Days (fractional for intraday steps)
-    var repetition: Int = 0
-    var easeFactor: Double = 2.5
-    var dueDate: Date = .now
-    var lapses: Int = 0
-    var lastReviewedAt: Date?
-    var learningStep: Int?
-    var introducedOn: String?
-}
-
-struct Flashcard: Identifiable, Codable, Hashable {
+struct VocabItem: Identifiable, Codable, Hashable {
     var id: String
     var deckId: String
-    var kanji: String
-    var furigana: String
-    var romaji: String?
-    var meaning: String
+    var level: Int
+    var word: String
+    var readings: [String]
+    var meanings: [String]
+    var userSynonyms: [String] = []
     var partOfSpeech: String
     var pitchAccent: String?
-    var exampleJa: String?
-    var exampleReading: String?
-    var exampleEn: String?
-    var srs: SrsState = SrsState()
-    var readingSrs: SrsState?
-    var createdAt: Date = .now
+    var meaningMnemonic: String?
+    var readingMnemonic: String?
+    var contextSentences: [ContextSentence] = []
+    var unlocked: Bool = true
+    var srsStage: SrsStage = .lesson
+    var nextReviewAt: Date?
 
-    var isDue: Bool {
-        srs.status == .new || srs.dueDate <= .now
+    var tier: SrsTier {
+        if !unlocked { return .locked }
+        return switch srsStage {
+        case .lesson: .lesson
+        case .apprentice1, .apprentice2, .apprentice3, .apprentice4: .apprentice
+        case .guru1, .guru2: .guru
+        case .master: .master
+        case .enlightened: .enlightened
+        case .burned: .burned
+        }
+    }
+
+    var isLessonAvailable: Bool {
+        unlocked && srsStage == .lesson
+    }
+
+    func isReviewDue(at now: Date = .now) -> Bool {
+        guard unlocked, srsStage >= .apprentice1, srsStage < .burned, let due = nextReviewAt else {
+            return false
+        }
+        return due <= now
     }
 }
 
 struct StudySettings: Codable, Hashable {
     var userName: String = "student"
-    var dailyNewLimit: Int = 20
-    var showFuriganaOnFront: Bool = false
-    var showRomaji: Bool = true
-    var reverseDirection: Bool = false
-    var quizMeaning: Bool = true
-    var studyStyle: StudyStyle = .flashcards
-    var learningStepsMinutes: [Double] = [1, 10]
-    var relearningStepsMinutes: [Double] = [10]
-    var graduatingIntervalDays: Double = 1
-    var easyIntervalDays: Double = 4
-    var startingEase: Double = 2.5
-}
-
-struct ReviewLog: Identifiable, Codable, Hashable {
-    var id: String
-    var cardId: String
-    var deckId: String
-    var rating: Rating
-    var reviewedAt: Date
-    var dateKey: String
-    var wasNew: Bool
-    var studyStyle: StudyStyle
+    var lessonBatchSize: Int = 5
+    var guruUnlockThreshold: Double = 0.90
+    var showPitchAccentInReview: Bool = true
 }

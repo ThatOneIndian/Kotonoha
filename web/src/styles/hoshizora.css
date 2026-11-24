@@ -2,19 +2,26 @@
   --bg-celestial: #0b0c1a;
   --surface-glass: #12132a;
   --surface-elevated: #161836;
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-active: rgba(124, 158, 248, 0.35);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-active: rgba(124, 158, 248, 0.4);
 
   --text-primary: #f5f6fa;
-  --text-secondary: rgba(245, 246, 250, 0.68);
-  --text-muted: rgba(245, 246, 250, 0.4);
+  --text-secondary: rgba(245, 246, 250, 0.7);
+  --text-muted: rgba(245, 246, 250, 0.42);
   --star-gold: #f5e9c9;
 
+  /* Hoshizora x WaniKani SRS Tier Palette */
+  --tier-locked: rgba(255, 255, 255, 0.25);
+  --tier-lesson: #fb7185;
+  --tier-apprentice: #f472b6;
+  --tier-guru: #a855f7;
+  --tier-master: #7c9ef8;
+  --tier-enlightened: #38bdf8;
+  --tier-burned: #f5e9c9;
+
   --accent-periwinkle: #7c9ef8;
-  --rating-again: #ff3b30;
-  --rating-hard: #ff9f0a;
-  --rating-good: #7c9ef8;
-  --rating-easy: #34c759;
+  --status-correct: #34c759;
+  --status-wrong: #ff3b30;
 
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-sans: 'Outfit', system-ui, -apple-system, sans-serif;
@@ -60,8 +67,10 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   padding: 1rem 2rem;
-  background: rgba(11, 12, 26, 0.82);
+  background: rgba(11, 12, 26, 0.85);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -76,7 +85,6 @@ body,
   font-family: var(--font-display);
   font-size: 1.65rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
 }
 
 .brand-jp {
@@ -87,18 +95,18 @@ body,
 
 .nav-tabs {
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.4rem;
 }
 
 .nav-tab {
-  position: relative;
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  padding: 0.5rem 1rem;
+  padding: 0.48rem 0.95rem;
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -106,7 +114,7 @@ body,
 
 .nav-tab:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .nav-tab.active {
@@ -115,28 +123,28 @@ body,
   border-color: var(--border-active);
 }
 
-.due-badge {
+.pill-badge {
   margin-left: 0.45rem;
-  padding: 0.1rem 0.45rem;
+  padding: 0.1rem 0.48rem;
   border-radius: 999px;
-  background: var(--rating-again);
-  color: #fff;
   font-size: 0.72rem;
   font-weight: 600;
+  color: #0b0c1a;
+  background: var(--tier-apprentice);
 }
 
 .page-container {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 960px;
+  max-width: 980px;
   margin: 0 auto;
   padding: 2.25rem 1.5rem 4rem;
   flex: 1;
 }
 
 .page-header {
-  margin-bottom: 1.75rem;
+  margin-bottom: 1.6rem;
 }
 
 .page-title {
@@ -158,39 +166,68 @@ body,
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
   padding: 1.35rem 1.5rem;
-  transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
-.glass-card.interactive:hover {
-  border-color: var(--border-active);
-  background: var(--surface-elevated);
-}
-
-.grid-2 {
+.wk-hero-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 1rem;
-}
-
-.stat-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 0.85rem;
   margin-bottom: 1.5rem;
 }
 
-.stat-value {
-  font-size: 1.85rem;
-  font-weight: 600;
-  color: var(--text-primary);
+.wk-queue-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 20px;
+  padding: 1.5rem;
+  border: 1px solid var(--border-subtle);
 }
 
-.stat-label {
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-muted);
-  margin-top: 0.25rem;
+.wk-queue-card.lessons {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.18), rgba(18, 19, 42, 0.95));
+  border-color: rgba(244, 114, 182, 0.35);
+}
+
+.wk-queue-card.reviews {
+  background: linear-gradient(135deg, rgba(124, 158, 248, 0.2), rgba(18, 19, 42, 0.95));
+  border-color: rgba(124, 158, 248, 0.38);
+}
+
+.srs-spread-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(110px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 680px) {
+  .srs-spread-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.srs-tier-tile {
+  background: var(--surface-glass);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 1rem;
+  border-top-width: 3px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+  margin: 0.75rem 0;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--tier-apprentice), var(--tier-guru));
+  transition: width 0.3s ease;
 }
 
 .btn {
@@ -207,7 +244,11 @@ body,
   background: var(--surface-elevated);
   color: var(--text-primary);
   cursor: pointer;
-  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .btn-primary {
@@ -217,39 +258,38 @@ body,
   font-weight: 600;
 }
 
-.btn:hover {
-  opacity: 0.92;
-}
-
-.rating-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-}
-
-.rating-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0.75rem 0.5rem;
-  border-radius: 14px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  cursor: pointer;
-}
-
-.rating-interval {
-  font-size: 0.75rem;
-  color: var(--text-secondary);
-  margin-bottom: 0.2rem;
-}
-
-.rating-label {
+.btn-pink {
+  background: var(--tier-apprentice);
+  border-color: var(--tier-apprentice);
+  color: #0b0c1a;
   font-weight: 600;
-  font-size: 0.95rem;
+}
+
+.ime-input {
+  width: 100%;
+  padding: 1rem 1.25rem;
+  font-size: 1.45rem;
+  text-align: center;
+  font-family: var(--font-sans);
+  border-radius: 14px;
+  border: 2px solid var(--border-subtle);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  outline: none;
+}
+
+.ime-input:focus {
+  border-color: var(--accent-periwinkle);
+}
+
+@keyframes wk-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+
+.shake {
+  animation: wk-shake 0.32s ease;
 }
 
 ruby {
@@ -257,8 +297,6 @@ ruby {
 }
 
 rt {
-  font-size: 0.46em;
+  font-size: 0.45em;
   color: var(--accent-periwinkle);
-  font-weight: 400;
-  letter-spacing: 0.04em;
 }

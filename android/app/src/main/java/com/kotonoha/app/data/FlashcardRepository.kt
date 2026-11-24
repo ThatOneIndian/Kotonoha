@@ -1,48 +1,93 @@
 package com.kotonoha.app.data
 
 import androidx.lifecycle.ViewModel
-import com.kotonoha.app.domain.Deck
-import com.kotonoha.app.domain.Flashcard
-import com.kotonoha.app.domain.Rating
-import com.kotonoha.app.domain.Sm2Engine
+import com.kotonoha.app.domain.AnkiImporter
+import com.kotonoha.app.domain.AnkiParsedNote
+import com.kotonoha.app.domain.AnkiProgressMode
+import com.kotonoha.app.domain.ContextSentence
+import com.kotonoha.app.domain.SrsStage
+import com.kotonoha.app.domain.SrsTier
 import com.kotonoha.app.domain.StudySettings
+import com.kotonoha.app.domain.VocabDeck
+import com.kotonoha.app.domain.VocabItem
+import com.kotonoha.app.domain.WaniKaniSrsEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.UUID
 
 data class KotonohaUiState(
-    val decks: List<Deck> = SeedData.decks,
-    val cards: List<Flashcard> = SeedData.cards,
-    val totalReviews: Int = 0,
+    val decks: List<VocabDeck> = SeedData.decks,
+    val items: List<VocabItem> = WaniKaniSrsEngine.unlockEligibleLevels(SeedData.items),
     val settings: StudySettings = StudySettings(),
 ) {
-    val totalDueCount: Int
-        get() = cards.count { it.isDue() }
+    val availableLessons: List<VocabItem>
+        get() = items.filter { it.isLessonAvailable }
 
-    fun dueCardsForDeck(deckId: String): List<Flashcard> =
-        cards.filter { (deckId == "all" || it.deckId == deckId) && it.isDue() }
+    val dueReviews: List<VocabItem>
+        get() = items.filter { it.isReviewDue() }
+
+    fun tierCount(tier: SrsTier): Int = items.count { it.tier == tier }
 }
 
 class KotonohaViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(KotonohaUiState())
     val uiState: StateFlow<KotonohaUiState> = _uiState.asStateFlow()
 
-    fun rateCard(cardId: String, rating: Rating) {
+    fun completeLessonBatch(ids: List<String>) {
+        val idSet = ids.toSet()
         _uiState.update { state ->
-            val updated = state.cards.map { card ->
-                if (card.id == cardId) {
-                    card.copy(srs = Sm2Engine.schedule(card.srs, rating, settings = state.settings))
+            state.copy(
+                items = state.items.map { if (it.id in idSet) WaniKaniSrsEngine.graduateLesson(it) else it }
+            )
+        }
+    }
+
+    fun submitItemReview(itemId: String, incorrectCount: Int): Pair<SrsStage, SrsStage>? {
+        var stages: Pair<SrsStage, SrsStage>? = null
+        _uiState.update { state ->
+            val updated = state.items.map { item ->
+                if (item.id == itemId) {
+                    val (nextItem, prev, next) = WaniKaniSrsEngine.applyReviewOutcome(item, incorrectCount)
+                    stages = prev to next
+                    nextItem
                 } else {
-                    card
+                    item
                 }
             }
-            state.copy(cards = updated, totalReviews = state.totalReviews + 1)
+            state.copy(items = WaniKaniSrsEngine.unlockEligibleLevels(updated, state.settings.guruUnlockThreshold))
+        }
+        return stages
+    }
+
+    fun importAnkiNotes(notes: List<AnkiParsedNote>, deckName: String, mode: AnkiProgressMode) {
+        if (notes.isEmpty()) return
+        val deckId = "deck-anki-${UUID.randomUUID().toString().take(8)}"
+        val deck = VocabDeck(
+            id = deckId,
+            name = deckName,
+            jpSubtitle = "Anki インポート語彙",
+            description = "Imported ${notes.size} items from Anki.",
+            isAnkiImport = true,
+        )
+        val created = AnkiImporter.toVocabItems(notes, deckId, mode)
+        _uiState.update { state ->
+            state.copy(
+                decks = listOf(deck) + state.decks,
+                items = WaniKaniSrsEngine.unlockEligibleLevels(state.items + created, state.settings.guruUnlockThreshold),
+            )
         }
     }
 
     fun updateSettings(transform: (StudySettings) -> StudySettings) {
-        _uiState.update { it.copy(settings = transform(it.settings)) }
+        _uiState.update { state ->
+            val next = transform(state.settings)
+            state.copy(
+                settings = next,
+                items = WaniKaniSrsEngine.unlockEligibleLevels(state.items, next.guruUnlockThreshold),
+            )
+        }
     }
 
     fun resetToSeedData() {
@@ -52,62 +97,67 @@ class KotonohaViewModel : ViewModel() {
 
 object SeedData {
     val decks = listOf(
-        Deck(
-            id = "deck-genki-ch1",
-            name = "Genki I: Core Vocab",
-            jpSubtitle = "第1課・第2課の基本単語",
-            description = "Essential campus, time, people, and daily life vocabulary.",
-            category = "Genki I",
-        ),
-        Deck(
-            id = "deck-jlpt-n5-kanji",
-            name = "JLPT N5 Kanji",
-            jpSubtitle = "必修漢字と熟語",
-            description = "Foundational kanji readings and compound words.",
-            category = "JLPT N5",
-        ),
-        Deck(
-            id = "deck-verbs-core",
-            name = "Core Japanese Verbs",
-            jpSubtitle = "動詞の活用（ます形・辞書形）",
-            description = "High-frequency Ichidan, Godan, and Irregular verbs.",
-            category = "Verbs",
+        VocabDeck(
+            id = "deck-core-vocab",
+            name = "Kotonoha Core Vocabulary",
+            jpSubtitle = "段階別・必須語彙コース",
+            description = "Leveled Japanese vocabulary: Guru 90% of a level to unlock the next.",
         ),
     )
 
-    val cards = listOf(
-        Flashcard(
-            id = "card-101",
-            deckId = "deck-genki-ch1",
-            kanji = "大学生",
-            furigana = "だいがくせい",
-            romaji = "daigakusei",
-            meaning = "College / University student",
+    private val now = System.currentTimeMillis()
+
+    val items = listOf(
+        VocabItem(
+            id = "vocab-101",
+            deckId = "deck-core-vocab",
+            level = 1,
+            word = "大学生",
+            readings = listOf("だいがくせい"),
+            meanings = listOf("University Student", "College Student"),
             partOfSpeech = "Noun",
-            exampleJa = "私は日本の大学生です。",
-            exampleEn = "I am a university student in Japan.",
+            meaningMnemonic = "Big (大) learning (学) student (生) = University Student.",
+            contextSentences = listOf(ContextSentence("私は日本の大学生です。", "I am a university student in Japan.")),
+            unlocked = true,
+            srsStage = SrsStage.APPRENTICE_1,
+            nextReviewAt = now - 60_000L,
         ),
-        Flashcard(
-            id = "card-201",
-            deckId = "deck-jlpt-n5-kanji",
-            kanji = "日本語",
-            furigana = "にほんご",
-            romaji = "nihongo",
-            meaning = "Japanese language",
-            partOfSpeech = "Kanji Compound",
-            exampleJa = "日本語のクラスは楽しいです。",
-            exampleEn = "Japanese class is fun.",
+        VocabItem(
+            id = "vocab-102",
+            deckId = "deck-core-vocab",
+            level = 1,
+            word = "図書館",
+            readings = listOf("としょかん"),
+            meanings = listOf("Library"),
+            partOfSpeech = "Noun",
+            meaningMnemonic = "Diagrams (図) + books (書) + building (館) = Library.",
+            unlocked = true,
+            srsStage = SrsStage.APPRENTICE_4,
+            nextReviewAt = now - 60_000L,
         ),
-        Flashcard(
-            id = "card-301",
-            deckId = "deck-verbs-core",
-            kanji = "食べる",
-            furigana = "たべる",
-            romaji = "taberu",
-            meaning = "To eat",
-            partOfSpeech = "Ichidan Verb (る)",
-            exampleJa = "朝ごはんを食べました。",
-            exampleEn = "I ate breakfast.",
+        VocabItem(
+            id = "vocab-103",
+            deckId = "deck-core-vocab",
+            level = 1,
+            word = "食べる",
+            readings = listOf("たべる"),
+            meanings = listOf("To Eat"),
+            userSynonyms = listOf("Eat"),
+            partOfSpeech = "Ichidan Verb",
+            meaningMnemonic = "Sit at the 'ta-ble' (たべる) to eat!",
+            unlocked = true,
+            srsStage = SrsStage.LESSON,
+        ),
+        VocabItem(
+            id = "vocab-201",
+            deckId = "deck-core-vocab",
+            level = 2,
+            word = "約束",
+            readings = listOf("やくそく"),
+            meanings = listOf("Promise", "Appointment"),
+            partOfSpeech = "Noun / Suru Verb",
+            unlocked = false,
+            srsStage = SrsStage.LESSON,
         ),
     )
 }
