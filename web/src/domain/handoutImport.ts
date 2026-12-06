@@ -33,7 +33,8 @@ export function parseClassHandoutText(rawText: string): ParsedHandoutRow[] {
       const sep = withoutIndex.includes('\t') ? '\t' : '|';
       const parts = withoutIndex.split(sep).map((p) => p.trim()).filter(Boolean);
       if (parts.length >= 3) {
-        [word, reading, ...parts.slice(2)];
+        word = parts[0];
+        reading = parts[1];
         glossRaw = parts.slice(2).join(' ');
       }
     } else {
